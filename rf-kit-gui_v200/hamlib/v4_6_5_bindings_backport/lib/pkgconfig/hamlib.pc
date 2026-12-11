@@ -1,0 +1,13 @@
+prefix=/home/pi/Documents/hamlib-4.6.5_backports_bbb037b2-installed
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: Hamlib
+Description: Library to control radio and rotator equipment.
+URL: http://www.hamlib.org
+Version: 4.6.5
+Requires.private: 
+Cflags: -I${includedir} -pthread
+Libs: -L${libdir} -lhamlib
+Libs.private: -lm -ldl  
