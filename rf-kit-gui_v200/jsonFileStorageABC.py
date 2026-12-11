@@ -59,4 +59,5 @@ class JsonFileStorageABC(ABC):
     def write_config_json_to_file(self, config_json_data):
         with open(self.jsonFilePath, "w") as config_file:
             json.dump(config_json_data, config_file, indent=2)
-        os.system('sync')
+        if os.name == 'posix':
+            os.system('sync')

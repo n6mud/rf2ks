@@ -6,7 +6,7 @@ from tkinter import StringVar
 
 from customlogging import log
 
-from simple_rpc import Interface
+
 import time
 import os
 
@@ -26,6 +26,8 @@ class InterfaceProcess(multiprocessing.Process):
     @classmethod
     def interface_proccess_loop(cls, device, baud_rate, request_queue, response_queue, ready_event,
                                 shutdown_requested_event):
+        from simple_rpc import Interface
+
         log("started process loop")
         try:
             with Interface(device, baud_rate) as real_interface:

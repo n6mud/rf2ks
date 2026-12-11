@@ -4,6 +4,17 @@ if __name__ == "__main__":
     import sys
     from tkinter import ttk, Tk, FALSE
 
+    preview_mode = "--preview" in sys.argv
+    if not preview_mode:
+        from localUpdateScreen import LocalUpdateScreen
+        from menu.menu import Menu
+        from rest_server.restServer import RestServerSupport
+        from restartScreen import RestartScreen, RestartMessage
+        from updateInProgress import UpdateInProgress
+        from migration.migrator import migrate
+        from migration.restartNecessity import RestartNecessity
+        from migration.desktopStartScript import DESKTOP_START_SCRIPT_PATH
+
     from canBus.canConnectorFactory import CanConnectorFactory
     from config import Config
     from cursorSetting import CursorSetting
@@ -12,22 +23,14 @@ if __name__ == "__main__":
     from dimensions import DIMENSIONS
     from displaySetting import DisplaySetting
     from interface import InterfaceWrapper
-    from localUpdateScreen import LocalUpdateScreen
     from main_screen.operating_buttons import OperatingButtons
     from main_screen.scale import NeedleScale, BarScale, Scale
     from main_screen.status import StatusBar
     from main_screen.tuners import NoTuner, Tuner, ManualTuner
-    from menu.menu import Menu
     from operationalInterface import OperationalInterfaceControl
-    from rest_server.restServer import RestServerSupport
-    from restartScreen import RestartScreen, RestartMessage
     from scaleTypeSetting import ScaleTypeSetting
     from sleepTimer import SleepTimer
     from themes import initThemes, useDarkTheme, useMenuTheme
-    from updateInProgress import UpdateInProgress
-    from migration.migrator import migrate
-    from migration.restartNecessity import RestartNecessity
-    from migration.desktopStartScript import DESKTOP_START_SCRIPT_PATH
 
 
     class Antennas(ttk.Frame):
@@ -558,7 +561,10 @@ if __name__ == "__main__":
 
 
     log("============ APPLICATION STARTUP =============")
-    app = App()
-    app.mainloop()
-    InterfaceWrapper.getInstance().close()
-
+    if preview_mode:
+        from desktop_preview import run_preview
+        run_preview(App)
+    else:
+        app = App()
+        app.mainloop()
+        InterfaceWrapper.getInstance().close()

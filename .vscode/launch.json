@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "RF2KS desktop preview",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/rf-kit-gui_v200/main.py",
+      "cwd": "${workspaceFolder}/rf-kit-gui_v200",
+      "args": ["--preview"],
+      "env": {"PYTHONDONTWRITEBYTECODE": "1"},
+      "console": "integratedTerminal"
+    }
+  ]
+}
