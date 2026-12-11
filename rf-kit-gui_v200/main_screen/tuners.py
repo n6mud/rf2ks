@@ -1,3 +1,4 @@
+from functools import lru_cache
 from abc import ABC, abstractmethod
 from enum import Enum
 from tkinter import ttk, Canvas
@@ -6,6 +7,7 @@ from PIL import ImageTk, Image
 
 from interface import InterfaceWrapper
 from data import Data
+from config import Config
 from dimensions import DIMENSIONS
 #from themes import logo
 
@@ -13,7 +15,7 @@ from dimensions import DIMENSIONS
 class TunerFrame(ttk.Frame, ABC):
 
     def __init__(self, container):
-        super().__init__(container, borderwidth=4, relief="sunken")
+        super().__init__(container, style="TunerSurface.TFrame")
 
     def grid(self, cnf={}, **kw):
         super().grid(cnf, **kw)
@@ -77,7 +79,6 @@ class Tuner(TunerFrame):
             if type(self) != ManualTuner:
                 raise Exception("Type Manual only allowed for ManualTuner")
         super().__init__(container)
-        self.rowconfigure(3, weight=1)
         self.columnconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
         self.columnconfigure(2, weight=1)
@@ -121,58 +122,87 @@ class Tuner(TunerFrame):
             return "Manual.Mode.Header.Tuner.TLabel"
 
     def create_header(self):
-        self.header = ttk.Frame(self)
-        self.header.rowconfigure(0, weight=1, uniform="fred")
-        self.header.rowconfigure(1, weight=1, uniform="fred")
-        self.header.rowconfigure(2, weight=1, uniform="fred")
-        self.header.columnconfigure(0, weight=1, uniform="fred")
-        self.header.columnconfigure(1, weight=4, uniform="fred")
-        self.header.columnconfigure(2, weight=1, uniform="fred")
-        self.header.grid(row=0, column=0, columnspan=3, sticky="we")
-
-        ttk.Label(self.header, textvariable=Data.getInstance().vars.segmentSize, anchor="center", style="Header.Tuner.TLabel").grid(row=0, column=1, sticky="we")
-        self.adjustmentLabel = ttk.Label(self.header, anchor="center", style="Header.Tuner.TLabel")
-        self.adjustmentLabel.grid(row=1, column=1, sticky="we")
-        self.frequencyTLabel = ttk.Label(self.header, anchor="center", style="Header.Tuner.TLabel")
-        self.frequencyTLabel.grid(row=2, column=1, sticky="we")
+        self.header = ttk.Frame(self, style="TunerSurface.TFrame")
+        self.header.columnconfigure(0, weight=1)
+        self.header.columnconfigure(1, weight=1)
+        self.header.grid(row=0, column=0, columnspan=3, sticky="ew")
+        self.frequencyTLabel = ttk.Label(self.header, anchor="center",
+                                         style="DashboardFrequency.TLabel")
+        self.frequencyTLabel.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.adjustmentLabel = ttk.Label(self.header, anchor="center",
+                                         style="DashboardDetail.TLabel")
+        self.adjustmentLabel.grid(row=3, column=0, columnspan=2, sticky="ew")
         if self.tunerType != Tuner.TunerType.MANUAL:
             self.adjustmentLabel.configure(textvariable=Data.getInstance().vars.f_t_tuner_text)
-            self.frequencyTLabel.configure(textvariable=Data.getInstance().vars.f_t)
 
-        self.modeButton = ttk.Label(self.header, text=self.get_mode_string(), anchor="center", pad=(0, 15), style=self.get_mode_button_style())
-        self.modeButton.bind("<ButtonRelease-1>", self.onModeClicked, True)
-        self.modeButton.grid(row=0, column=2, rowspan=3, sticky="we")
+        self.segment = ttk.Label(self.header, anchor="center", style="DashboardSegment.TLabel")
+        self.segment.grid(row=2, column=0, columnspan=2, sticky="ew")
 
     def create_canvas(self):
-        self.canvas = Canvas(self, borderwidth=0, highlightthickness=0, bg="#000000", height=DIMENSIONS.TUNER_HEIGHT)
-        self.canvas.grid(row=1, column=0, columnspan=3, pady=(20, 0), sticky="wnes")
+        self.canvas = Canvas(self, borderwidth=0, highlightthickness=0,
+                             bg="#0c1319", height=94)
+        self.rowconfigure(1, weight=1)
+        self.canvas.grid(row=1, column=0, columnspan=3, padx=12, pady=(6, 4), sticky="nsew")
 
     def create_footer(self):
-        container = ttk.Frame(self, pad=(0, 2, 0, 0))
-        container.columnconfigure(0, weight=1, uniform="fred")
-        container.columnconfigure(1, weight=1, uniform="fred")
-        container.columnconfigure(2, weight=1, uniform="fred")
-        container.grid(row=2, column=0, columnspan=3, sticky="we")
-        self.bypassButton = ttk.Label(container, text="Bypass", anchor="center", pad=(0, 5), style="Big.Button.Tuner.TLabel")
+        container = ttk.Frame(self, style="TunerSurface.TFrame")
+        container.columnconfigure(0, weight=1)
+        container.columnconfigure(1, weight=1)
+        container.columnconfigure(2, weight=1)
+        container.grid(row=2, column=0, columnspan=3, sticky="ew")
+        self.bypassButton = ttk.Label(container, text="Bypass", anchor="center",
+                                      style="SecondaryDashboardButton.TLabel")
         self.bypassButton.bind("<ButtonRelease-1>", self.onBypassClicked, True)
-        self.bypassButton.grid(row=0, column=0, sticky="wnes")
-        self.reset_tuner_button = ttk.Label(container, text="Reset Tuner", anchor="center", justify="center", pad=(0, 5), style="Small.Button.Tuner.TLabel")
+        self.bypassButton.grid(row=1, column=0, padx=2, sticky="ew")
+        self.reset_tuner_button = ttk.Label(container, text="Reset Tuner", anchor="center",
+                                            style="SecondaryDashboardButton.TLabel")
         self.reset_tuner_button.bind("<ButtonRelease-1>", self.onResetTunerClicked, True)
-        self.reset_tuner_button.grid(row=0, column=1, padx=2, sticky="wnes")
-        self.storeButton = ttk.Label(container, text="Store", anchor="center", pad=(0, 5), style="Big.Button.Tuner.TLabel")
+        self.reset_tuner_button.grid(row=1, column=1, padx=2, sticky="ew")
+        self.storeButton = ttk.Label(container, text="Store", anchor="center",
+                                     style="SecondaryDashboardButton.TLabel")
         self.storeButton.bind("<ButtonRelease-1>", self.onStoreClicked, True)
-        self.storeButton.grid(row=0, column=2, sticky="wnes")
+        self.storeButton.grid(row=1, column=2, padx=2, sticky="ew")
+        self.tuneButton = ttk.Label(container, text="Tune & Store", anchor="center",
+                                    style="PrimaryDashboardButton.TLabel")
+        self.tuneButton.bind("<ButtonRelease-1>", self.onTuneClicked, True)
+        self.tuneButton.grid(row=0, column=0, columnspan=3, padx=2, pady=(4, 13), sticky="ew")
         self.drawTuner()
         self.update_footer()
 
+    def can_tune(self):
+        data = Data.getInstance()
+        minimum = 0 if Config.get_instance().transceiverCanSetPowerForAutotuneVar.get() else 3
+        return (data.tunerState in (Data.TunerState.AUTO, Data.TunerState.MANUAL)
+                and not data.inOperate and minimum <= data.P_F <= 30)
+
+    def onTuneClicked(self, _):
+        if not self.can_tune():
+            return
+        InterfaceWrapper.getInstance().autotune()
+        Data.getInstance().fetch_data_once()
+
     def create_tuner_image(self):
-        self.tunerImage = ImageTk.PhotoImage(Image.open(self.tunerSubType.get_image_path()).resize((self.canvas.winfo_width(),
-                                                                                       self.canvas.winfo_height()),
-                                                                                      Image.ANTIALIAS))
+        self.tunerImage = ImageTk.PhotoImage(self.colored_schematic(self.tunerSubType).resize((self.canvas.winfo_width(),
+                                                self.canvas.winfo_height()), Image.ANTIALIAS))
         if self.tunerImageOnCanvas is None:
             self.tunerImageOnCanvas = self.canvas.create_image(0, 0, image=self.tunerImage, anchor="nw")
         else:
             self.canvas.itemconfig(self.tunerImageOnCanvas, image=self.tunerImage)
+
+    @staticmethod
+    @lru_cache(maxsize=3)
+    def colored_schematic(subtype):
+        source = Image.open(subtype.get_image_path()).convert("RGBA")
+        pixels = source.load()
+        for y in range(source.height):
+            for x in range(source.width):
+                r, g, b, alpha = pixels[x, y]
+                if max(r, g, b) > 40:
+                    color = (53, 189, 243) if x < 45 or x > source.width - 45 else (101, 189, 207)
+                    pixels[x, y] = (*color, alpha)
+                else:
+                    pixels[x, y] = (0, 0, 0, 0)
+        return source
 
     def getLMiddlePoint(self):
         if self.tunerType == Tuner.TunerType.AUTO:
@@ -185,7 +215,7 @@ class Tuner(TunerFrame):
     def getCMiddlePoint(self):
         if self.tunerType == Tuner.TunerType.AUTO:
             return (127, 65) if self.tunerSubType == Tuner.TunerSubType.CL else (265, 65)
-        return (247, 112) if self.tunerSubType == Tuner.TunerSubType.CL else (144, 112)
+        return (247, 74) if self.tunerSubType == Tuner.TunerSubType.CL else (144, 74)
 
     def getCAnchor(self):
         if self.tunerType == Tuner.TunerType.AUTO:
@@ -195,10 +225,11 @@ class Tuner(TunerFrame):
     decrementIncrementWidth = 40
 
     def getTextForValueAdjustButton(self, isIncrement, isSubtleAdjustment):
-        character = ">" if isIncrement else "<"
-        return character * (1 if isSubtleAdjustment else 2)
+        character = "+" if isIncrement else "-"
+        return character + ("1" if isSubtleAdjustment else "10")
 
     def after_grid_action(self):
+        self.canvas.bind("<Configure>", lambda _: self.create_tuner_image())
         self.create_tuner_image()
 
     def drawTuner(self):
@@ -210,9 +241,9 @@ class Tuner(TunerFrame):
                 self.atuBypassed = ttk.Label(self, text="ATU bypassed")
                 self.canvas.create_window((200, 66), anchor="center", window=self.atuBypassed)
         else:
-            self.inductance = ttk.Label(self, textvariable=Data.getInstance().vars.L, style="Setting.Tuner.TLabel")
+            self.inductance = ttk.Label(self, textvariable=Data.getInstance().vars.L, style="SchematicValue.TLabel")
             self.canvas.create_window(self.getLMiddlePoint(), anchor=self.getLAnchor(), window=self.inductance)
-            self.capacity = ttk.Label(self, textvariable=Data.getInstance().vars.C, style="Setting.Tuner.TLabel")
+            self.capacity = ttk.Label(self, textvariable=Data.getInstance().vars.C, style="SchematicValue.TLabel")
             self.canvas.create_window(self.getCMiddlePoint(), anchor=self.getCAnchor(), window=self.capacity)
 
     def update_after_fetch_data(self):
@@ -223,26 +254,24 @@ class Tuner(TunerFrame):
             self.update_for_tuned()
 
     def update_footer(self):
-        if self.is_bypass_disabled():
-            self.bypassButton.configure(style="Disabled.Big.Button.Tuner.TLabel")
-        else:
-            self.bypassButton.configure(style="Big.Button.Tuner.TLabel")
-
-        if self.is_reset_tuner_disabled():
-            self.reset_tuner_button.configure(style="Disabled.Small.Button.Tuner.TLabel")
-        else:
-            self.reset_tuner_button.configure(style="Small.Button.Tuner.TLabel")
-
-        if self.flashStoreJob is None:
-            if self.is_store_disabled():
-                self.storeButton.configure(style="Disabled.Big.Button.Tuner.TLabel")
-            else:
-                self.storeButton.configure(style="Big.Button.Tuner.TLabel")
+        data = Data.getInstance()
+        self.bypassButton.configure(style=("ActiveDashboardButton.TLabel" if data.bypass
+                                           else "SecondaryDashboardButton.TLabel"))
+        self.bypassButton.state(["disabled"] if self.is_bypass_disabled() else ["!disabled"])
+        self.reset_tuner_button.state(
+            ["disabled"] if self.is_reset_tuner_disabled() else ["!disabled"])
+        self.storeButton.state(["disabled"] if self.is_store_disabled() else ["!disabled"])
+        tuning = data.tunerState in (Data.TunerState.AUTO_TUNING, Data.TunerState.AUTO_TUNING_FROM_AUTO)
+        self.tuneButton.configure(text="Tuning..." if tuning else
+                                  ("Tune & Store" if data.tunerState == Data.TunerState.AUTO else "Tune"))
+        self.tuneButton.state(["!disabled"] if self.can_tune() else ["disabled"])
+        self.segment.configure(text=f"{data.segmentSize} kHz segment")
+        self.frequencyTLabel.configure(text=f"{data.f_t / 1000000:.3f} MHz")
 
     def update_for_not_tuned(self):
         self.notTunedLabel.lift()
         self.adjustmentLabel.configure(style="Invisible.Header.Tuner.TLabel")
-        self.frequencyTLabel.configure(style="Invisible.Header.Tuner.TLabel")
+        self.frequencyTLabel.configure(style="DashboardFrequency.TLabel")
         if self.inductance:
             self.inductance.lower(self.canvas)
         if self.capacity:
@@ -253,11 +282,11 @@ class Tuner(TunerFrame):
     def update_for_tuned(self):
         self.notTunedLabel.lower(self.canvas)
         if Data.getInstance().adjustment == 1:
-            self.adjustmentLabel.configure(style="Header.Tuner.TLabel")
-            self.frequencyTLabel.configure(style="Header.Tuner.TLabel")
+            self.adjustmentLabel.configure(style="DashboardDetail.TLabel")
+            self.frequencyTLabel.configure(style="DashboardFrequency.TLabel")
         else:
             self.adjustmentLabel.configure(style="NeighborSegment.Header.Tuner.TLabel")
-            self.frequencyTLabel.configure(style="NeighborSegment.Header.Tuner.TLabel")
+            self.frequencyTLabel.configure(style="DashboardFrequency.TLabel")
         if self.inductance:
             self.inductance.lift()
         if self.capacity:
@@ -318,7 +347,7 @@ class ManualTuner(Tuner):
         super().create_header()
         if self.tunerSubType != Tuner.TunerSubType.BYPASS:
             self.kButton = ttk.Button(self.header, text="K", style="K.Header.Tuner.TButton", command=self.onKClicked)
-            self.kButton.grid(row=0, column=0, rowspan=3, sticky="we")
+            self.kButton.grid(row=0, column=0, sticky="w")
 
     def drawTuner(self):
         super().drawTuner()
@@ -348,7 +377,7 @@ class ManualTuner(Tuner):
                 change_value = lambda fixed_factor=factor: on_decrement_l(fixed_factor)
             else:
                 change_value = lambda fixed_factor=factor: on_decrement_c(fixed_factor)
-        button = ttk.Button(self, text=self.getTextForValueAdjustButton(isIncrement, isSubtleAdjustment), pad=(12, 9),
+        button = ttk.Button(self, text=self.getTextForValueAdjustButton(isIncrement, isSubtleAdjustment), width=3, padding=(2, 5),
                             command=change_value, style="Adjust.Tuner.TButton")
 
         coordinates = self.getLMiddlePoint() if forInductance else self.getCMiddlePoint()

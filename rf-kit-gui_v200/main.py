@@ -2,7 +2,7 @@
 if __name__ == "__main__":
     import os
     import sys
-    from tkinter import ttk, Tk, FALSE
+    from tkinter import ttk, Tk, FALSE, Canvas
 
     preview_mode = "--preview" in sys.argv
     if not preview_mode:
@@ -30,14 +30,46 @@ if __name__ == "__main__":
     from operationalInterface import OperationalInterfaceControl
     from scaleTypeSetting import ScaleTypeSetting
     from sleepTimer import SleepTimer
+    import themes
     from themes import initThemes, useDarkTheme, useMenuTheme
 
+
+    class DashboardPanel(ttk.Frame):
+        def __init__(self, parent, fill="#121b24"):
+            self.fill = fill
+            super().__init__(parent, style="DashboardPanel.TFrame")
+            self.border = Canvas(self, background="#0A1015", highlightthickness=0,
+                                 borderwidth=0)
+            self.border.place(x=0, y=0, relwidth=1, relheight=1)
+            self.tk.call("lower", str(self.border))
+            self.border.bind("<Configure>", self.draw_border)
+
+        def draw_border(self, event):
+            from PIL import Image, ImageDraw, ImageTk
+            if event.width < 20 or event.height < 20:
+                return
+            image = Image.new("RGB", (event.width, event.height), "#0A1015")
+            draw = ImageDraw.Draw(image)
+            # Pillow on the Pi predates rounded_rectangle.
+            for inset, color in ((1, "#3b5263"), (2, self.fill)):
+                radius = 11 - inset
+                right = event.width - inset - 1
+                bottom = event.height - inset - 1
+                for x in (inset, right - 2 * radius):
+                    for y in (inset, bottom - 2 * radius):
+                        draw.ellipse((x, y, x + 2 * radius, y + 2 * radius), fill=color)
+                draw.rectangle((inset + radius, inset, right - radius, bottom), fill=color)
+                draw.rectangle((inset, inset + radius, right, bottom - radius), fill=color)
+            self.border_image = ImageTk.PhotoImage(image)
+            self.border.delete("panel")
+            self.border.create_image(0, 0, image=self.border_image, anchor="nw", tags="panel")
+            self.border.tag_lower("panel")
 
     class Antennas(ttk.Frame):
 
         def __init__(self, container):
-            super().__init__(container, padding=(20, 5))
-            self.grid(row=2, column=0, sticky="wnes")
+            super().__init__(container, padding=(10, 0))
+
             self.rowconfigure(0, weight=1)
             self.columnconfigure(0, weight=1)
             self.antenna_container = None
@@ -57,7 +89,8 @@ if __name__ == "__main__":
                 antenna_button = ttk.Radiobutton(self.antenna_container, variable=Data.getInstance().vars.curAntenna,
                                                  value=i,
                                                  textvariable=Config.get_instance().customAntennaNameVars[i],
-                                                 pad=(5, 5), style="Antenna.Toolbutton",
+                                                 image=themes.antenna_button_icon, compound="left",
+                                                 style="Antenna.Toolbutton",
                                                  command=self.on_antenna_clicked)
                 antenna_button.grid(row=0, column=i, padx=5, sticky="nwes")
                 self.antennaButtons.append(antenna_button)
@@ -105,53 +138,35 @@ if __name__ == "__main__":
 
     class HardwareStatistics(ttk.Frame):
 
-        def __init__(self, delegate, container):
-            super().__init__(container, padding=(20, 5))
-            self.grid(row=3, column=0, sticky="wnes")
+        def __init__(self, container):
+            super().__init__(container, padding=(13, 3))
 
             self.rowconfigure(0, weight=1)
-            self.rowconfigure(1, weight=1)
-            self.columnconfigure(0, weight=6, uniform="fred")
-            self.columnconfigure(1, weight=3, uniform="fred")
-            self.columnconfigure(2, weight=2, uniform="fred")
-            self.columnconfigure(3, weight=2, uniform="fred")
-
-            self.delegate = delegate
-
-            self.createCurrentBand()
-            self.createHardware()
-            self.createMenu()
-
-        def createCurrentBand(self):
-            band_frame = ttk.Frame(self)
-            band_frame.rowconfigure(0, weight=1)
-            band_frame.columnconfigure(1, weight=1)
-            band_frame.grid(row=0, column=0, rowspan=2, sticky="wnes")
-            ttk.Label(band_frame, text="Band: ", style="Band.TLabel", anchor="w").grid(row=0, column=0, sticky="wnes")
-            ttk.Label(band_frame, textvariable=Data.getInstance().vars.curBand, style="Yellow.Band.TLabel", anchor="w") \
-                .grid(row=0, column=1, sticky="wnes")
-
-        def createHardware(self):
-            ttk.Label(self, textvariable=Data.getInstance().vars.temperature, anchor="e", style="Hardware.TLabel") \
-                .grid(row=0, column=1, rowspan=2, sticky="wnes")
-            ttk.Label(self, textvariable=Data.getInstance().vars.voltage, anchor="e", style="Green.Hardware.TLabel") \
-                .grid(row=0, column=2, sticky="wes")
-            ttk.Label(self, textvariable=Data.getInstance().vars.current, anchor="e", style="Hardware.TLabel") \
-                .grid(row=1, column=2, sticky="wne")
-
-        def createMenu(self):
-            menu = ttk.Label(self, text="Menu", anchor="center", pad=(10, 15), style="Menu.TLabel")
-            menu.bind("<ButtonRelease-1>", self.onMenuClicked)
-            menu.grid(row=0, column=3, rowspan=2)
-
-        def onMenuClicked(self, _):
-            self.delegate.onMenuClicked()
+            readings = Data.getInstance().vars
+            fields = (
+                ("Band", readings.curBand, 3),
+                ("Temp", readings.temperature, 4),
+                ("Voltage", readings.voltage, 4),
+                ("Amps", readings.current, 3),
+                ("Frequency", readings.f_m, 5),
+            )
+            for column, (label, variable, weight) in enumerate(fields):
+                self.columnconfigure(column, weight=weight, uniform="reading")
+                cell = ttk.Frame(self, style="Reading.TFrame")
+                cell.grid(row=0, column=column, padx=2, sticky="nsew")
+                cell.columnconfigure(0, weight=1)
+                cell.rowconfigure(0, weight=1)
+                cell.rowconfigure(1, weight=1)
+                ttk.Label(cell, text=label, style="Caption.Reading.TLabel").grid(
+                    row=0, column=0, sticky="s")
+                ttk.Label(cell, textvariable=variable, style="Value.Reading.TLabel").grid(
+                    row=1, column=0, sticky="n")
 
 
     class DeviceName(ttk.Frame):
 
         def __init__(self, container):
-            super().__init__(container, padding=(20, 5))
+            super().__init__(container, padding=(20, 5), style="Dashboard.TFrame")
 
             self.rowconfigure(0, weight=1)
             self.columnconfigure(0, weight=1)
@@ -161,22 +176,6 @@ if __name__ == "__main__":
         def createDeviceName(self):
             ttk.Label(self, textvariable=Data.getInstance().vars.deviceName, anchor="sw", style="Device.TLabel") \
                 .grid(row=0, column=0, sticky="wnes")
-
-
-    class ScaleStatistics(ttk.Frame):
-
-        def __init__(self, container):
-            super().__init__(container)
-            self.grid(row=0, column=0, sticky="we")
-
-            self.rowconfigure(0, weight=1)
-            self.columnconfigure(0, weight=1)
-
-            self.createFrequency()
-
-        def createFrequency(self):
-            ttk.Label(self, textvariable=Data.getInstance().vars.f_m, anchor="center", style="Frequency.TLabel") \
-                .grid(row=0, column=0, pady=7, sticky="we")
 
 
     class VersionAndCopyright(ttk.Frame):
@@ -189,7 +188,7 @@ if __name__ == "__main__":
             self.createLabel()
 
         def createLabel(self):
-            ttk.Label(self, textvariable=Data.getInstance().vars.version, pad=(10, 10), anchor="e",
+            ttk.Label(self, text="Version 1.0", pad=(10, 10), anchor="e",
                       style="VersionAndCopyright.TLabel") \
                 .grid(row=0, column=0, sticky="wnes")
 
@@ -328,76 +327,101 @@ if __name__ == "__main__":
             self.operationalInterfaceRestoreJob = self.after(100, self.restore_operational_interface_when_fallback)
 
         def initWidgets(self):
+            self.container.configure(style="Dashboard.TFrame")
+            self.container.columnconfigure(0, weight=54, uniform="dashboard")
+            self.container.columnconfigure(1, weight=46, uniform="dashboard")
+            self.container.rowconfigure(0, weight=1)
             self.initLeftContainer()
             self.initRightContainer()
-            self.initInterface()
             self.initBottomContainer()
+            self.update_idletasks()
 
         def initBottomContainer(self):
-            bottom_container = ttk.Frame(self.container, width=DIMENSIONS.APP_WIDTH,
-                                         height=DIMENSIONS.NAME_AND_COPYRIGHT_HEIGHT)
+            bottom_container = ttk.Frame(self.container, style="Dashboard.TFrame", height=50)
+            bottom_container.grid(row=1, column=0, columnspan=2, sticky="nsew")
             bottom_container.grid_propagate(False)
+            bottom_container.rowconfigure(0, weight=1)
             bottom_container.columnconfigure(1, weight=1)
-            bottom_container.grid(row=1, column=0, columnspan=3, sticky="wnes")
-
             self.deviceNames = DeviceName(bottom_container)
             self.deviceNames.grid(row=0, column=0, sticky="w")
-            ttk.Label(bottom_container, textvariable=Config.get_instance().customDeviceNameVar,
-                      style="Custom.Device.TLabel").grid(row=0, column=1)
+            ttk.Label(bottom_container, text="N   6   M   U   D",
+                      style="Callsign.TLabel").grid(row=0, column=1)
             self.versionAndCopyright = VersionAndCopyright(bottom_container)
             self.versionAndCopyright.grid(row=0, column=2, sticky="e")
+            self.menuButton = themes.menu_button(bottom_container, self.onMenuClicked)
+            self.menuButton.grid(row=0, column=3, padx=(4, 8), pady=2, sticky="nsew")
 
         def initLeftContainer(self):
-            leftContainer = ttk.Frame(self.container, width=DIMENSIONS.SCALE_WIDTH, height=(
-                        DIMENSIONS.APP_HEIGHT - DIMENSIONS.SCREEN_BOTTOM_UNUSABLE_SPACE - DIMENSIONS.NAME_AND_COPYRIGHT_HEIGHT))
-            leftContainer.grid_propagate(False)
-            leftContainer.rowconfigure(1, weight=3, uniform="fred")
-            leftContainer.rowconfigure(2, weight=4, uniform="fred")
-            leftContainer.rowconfigure(3, weight=6, uniform="fred")
-            leftContainer.columnconfigure(0, weight=1)
-            leftContainer.grid(row=0, column=0)
-
-            # Create all widgets for the left container
-            self.needleScale = NeedleScale(leftContainer, ScaleTypeSetting.get_instance().change_display_type)
-            self.needleScale.grid(row=0, column=0, sticky="we")
-            self.barScale = BarScale(leftContainer, ScaleTypeSetting.get_instance().change_display_type)
-            self.barScale.grid(row=0, column=0, sticky="we")
-            self.statusBar = StatusBar(leftContainer)
-            self.statusBar.grid(row=1, column=0, sticky="wnes")
-            self.antennas = Antennas(leftContainer)
-            self.hardwareStats = HardwareStatistics(self, leftContainer)
+            left = ttk.Frame(self.container, style="Dashboard.TFrame", width=540, height=520)
+            left.grid_propagate(False)
+            left.grid(row=0, column=0, padx=(7, 3), pady=(7, 2), sticky="nsew")
+            left.columnconfigure(0, weight=1)
+            left.rowconfigure(0, weight=8)
+            left.rowconfigure(1, weight=1, minsize=68)
+            left.rowconfigure(2, weight=1, minsize=68)
+            meter = DashboardPanel(left, fill="#0c1319")
+            meter.grid(row=0, column=0, pady=(0, 5), sticky="nsew")
+            meter.rowconfigure(0, weight=1)
+            meter.columnconfigure(0, weight=1)
+            self.needleScale = NeedleScale(meter, ScaleTypeSetting.get_instance().change_display_type)
+            self.needleScale.grid(row=0, column=0, padx=6, pady=6, sticky="nsew")
+            self.barScale = BarScale(meter, ScaleTypeSetting.get_instance().change_display_type)
+            self.barScale.grid(row=0, column=0, padx=6, pady=6, sticky="nsew")
+            antenna_panel = DashboardPanel(left)
+            antenna_panel.grid(row=1, column=0, pady=(0, 5), sticky="nsew")
+            antenna_panel.rowconfigure(0, weight=1)
+            antenna_panel.columnconfigure(0, weight=1)
+            self.antennas = Antennas(antenna_panel)
+            self.antennas.grid(row=0, column=0, padx=4, pady=5, sticky="nsew")
+            telemetry_panel = DashboardPanel(left)
+            telemetry_panel.grid(row=2, column=0, sticky="nsew")
+            telemetry_panel.rowconfigure(0, weight=1)
+            telemetry_panel.columnconfigure(0, weight=1)
+            self.hardwareStats = HardwareStatistics(telemetry_panel)
+            self.hardwareStats.grid(row=0, column=0, padx=3, pady=5, sticky="nsew")
 
         def initRightContainer(self):
-            rightContainer = ttk.Frame(self.container, width=DIMENSIONS.TUNER_WIDTH, height=(
-                        DIMENSIONS.APP_HEIGHT - DIMENSIONS.SCREEN_BOTTOM_UNUSABLE_SPACE - DIMENSIONS.NAME_AND_COPYRIGHT_HEIGHT))
-            rightContainer.grid_propagate(False)
-            rightContainer.rowconfigure(2, weight=1)
-            rightContainer.columnconfigure(0, weight=1)
-            rightContainer.grid(row=0, column=1)
+            right = ttk.Frame(self.container, style="Dashboard.TFrame", width=460, height=520)
+            right.grid_propagate(False)
+            right.grid(row=0, column=1, padx=(3, 7), pady=(7, 2), sticky="nsew")
+            right.columnconfigure(0, weight=1)
+            right.rowconfigure(0, weight=2)
+            right.rowconfigure(1, weight=1)
+            tuner_panel = DashboardPanel(right)
+            tuner_panel.grid(row=0, column=0, pady=(0, 5), sticky="nsew")
+            tuner_panel.columnconfigure(0, weight=1)
+            tuner_panel.rowconfigure(1, weight=1)
+            self.initInterface(tuner_panel)
+            self.initTuners(tuner_panel)
+            amplifier_panel = DashboardPanel(right, fill="#0c1319")
+            amplifier_panel.grid(row=1, column=0, sticky="nsew")
+            amplifier_panel.columnconfigure(0, weight=1)
+            amplifier_panel.columnconfigure(1, weight=1)
+            amplifier_panel.rowconfigure(1, weight=1)
+            ttk.Label(amplifier_panel, text="Amplifier", style="DashboardTitle.TLabel").grid(
+                row=0, column=0, padx=13, pady=(8, 0), sticky="w")
+            self.statusBar = StatusBar(amplifier_panel)
+            self.statusBar.grid(row=0, column=1, padx=8, pady=(8, 0), sticky="e")
+            self.operatingButtons = OperatingButtons(amplifier_panel)
+            self.operatingButtons.grid(row=1, column=0, columnspan=2, padx=10, pady=(3, 8), sticky="nsew")
 
-            self.scaleStats = ScaleStatistics(rightContainer)
-            self.initTuners(rightContainer)
-            self.operatingButtons = OperatingButtons(rightContainer)
-            self.operatingButtons.grid(row=2, column=0, sticky="we")
-
-        def initInterface(self):
-            container = ttk.Frame(self.container, width=DIMENSIONS.INTERFACE_WIDTH, height=(
-                        DIMENSIONS.APP_HEIGHT - DIMENSIONS.SCREEN_BOTTOM_UNUSABLE_SPACE - DIMENSIONS.NAME_AND_COPYRIGHT_HEIGHT))
-            container.grid_propagate(False)
-            container.columnconfigure(0, weight=1)
-            container.rowconfigure(0, weight=1, uniform="fred")
-            container.rowconfigure(1, weight=1, uniform="fred")
-            container.rowconfigure(2, weight=1, uniform="fred")
-            container.grid(row=0, column=2)
-            interfaceButton = ttk.Label(container,
-                                        textvariable=OperationalInterfaceControl.operationalInterface.currentOperationalInterfaceDisplayName,
-                                        anchor="n", style="Interface.TLabel")
-            interfaceButton.bind("<ButtonRelease-1>", self.onInterfaceClicked)
-            interfaceButton.grid(row=0, column=0, sticky="wnes")
-            self.ptt = ttk.Label(container, text="PTT", anchor="center", style="Active.Status.TLabel")
-            self.ptt.grid(row=1, column=0, sticky="wnes")
-            self.bias = ttk.Label(container, text="BIAS", anchor="s", style="Active.Status.TLabel")
-            self.bias.grid(row=2, column=0, sticky="wnes")
+        def initInterface(self, tuner_panel):
+            header = ttk.Frame(tuner_panel, style="TunerSurface.TFrame")
+            header.grid(row=0, column=0, padx=12, pady=(7, 0), sticky="ew")
+            header.columnconfigure(1, weight=1)
+            ttk.Label(header, text="Tuner", style="DashboardTitle.TLabel").grid(row=0, column=0)
+            self.tunerMode = ttk.Label(header, anchor="center")
+            self.tunerMode.grid(row=0, column=3, padx=6)
+            self.tunerMode.bind("<ButtonRelease-1>", lambda event: self.tuner.onModeClicked(event)
+                                if isinstance(self.tuner, Tuner) else None)
+            interface_button = ttk.Button(
+                header, textvariable=OperationalInterfaceControl.operationalInterface.currentOperationalInterfaceDisplayName,
+                style="ActiveDashboardButton.TButton", width=5, command=self.onInterfaceClicked)
+            interface_button.grid(row=0, column=4, padx=8)
+            self.ptt = ttk.Label(header, text="PTT", style="DashboardStatus.TLabel")
+            self.ptt.grid(row=0, column=1, padx=4)
+            self.bias = ttk.Label(header, text="BIAS", style="DashboardStatus.TLabel")
+            self.bias.grid(row=0, column=2, padx=4)
 
         def initTuners(self, container):
             # Auto Tuners
@@ -405,19 +429,19 @@ if __name__ == "__main__":
             self.autoTuners.append(Tuner(self, container, Tuner.TunerType.AUTO, Tuner.TunerSubType.LC))
             self.autoTuners.append(Tuner(self, container, Tuner.TunerType.AUTO, Tuner.TunerSubType.BYPASS))
             for tuner in self.autoTuners:
-                tuner.grid(row=1, column=0, sticky="nswe")
+                tuner.grid(row=1, column=0, padx=6, pady=5, sticky="nswe")
             # Manual Tuners
             self.manualTuners.append(ManualTuner(self, container, Tuner.TunerSubType.CL))
             self.manualTuners.append(ManualTuner(self, container, Tuner.TunerSubType.LC))
             self.manualTuners.append(ManualTuner(self, container, Tuner.TunerSubType.BYPASS))
             for tuner in self.manualTuners:
-                tuner.grid(row=1, column=0, sticky="nswe")
+                tuner.grid(row=1, column=0, padx=6, pady=5, sticky="nswe")
             # Auto Tuning Tuners
             self.autoTuningTuners.append(Tuner(self, container, Tuner.TunerType.AUTO_TUNING, Tuner.TunerSubType.CL))
             self.autoTuningTuners.append(Tuner(self, container, Tuner.TunerType.AUTO_TUNING, Tuner.TunerSubType.LC))
             self.autoTuningTuners.append(Tuner(self, container, Tuner.TunerType.AUTO_TUNING, Tuner.TunerSubType.BYPASS))
             for tuner in self.autoTuningTuners:
-                tuner.grid(row=1, column=0, sticky="nswe")
+                tuner.grid(row=1, column=0, padx=6, pady=5, sticky="nswe")
             # Auto Tuning Tuners
             self.autoTuningFromAutoTuners.append(
                 Tuner(self, container, Tuner.TunerType.AUTOTUNE_FROM_AUTO, Tuner.TunerSubType.CL))
@@ -426,10 +450,10 @@ if __name__ == "__main__":
             self.autoTuningFromAutoTuners.append(
                 Tuner(self, container, Tuner.TunerType.AUTOTUNE_FROM_AUTO, Tuner.TunerSubType.BYPASS))
             for tuner in self.autoTuningFromAutoTuners:
-                tuner.grid(row=1, column=0, sticky="nswe")
+                tuner.grid(row=1, column=0, padx=6, pady=5, sticky="nswe")
             # No Tuner
             self.noTuner = NoTuner(container)
-            self.noTuner.grid(row=1, column=0, sticky="nswe")
+            self.noTuner.grid(row=1, column=0, padx=6, pady=5, sticky="nswe")
 
         def getTunerFor(self, state, tunerSubType, bypass):
             if state == Data.TunerState.OFF:
@@ -454,7 +478,7 @@ if __name__ == "__main__":
             scale.lift()
             self.activeScale = scale
 
-        def onInterfaceClicked(self, event):
+        def onInterfaceClicked(self, event=None):
             OperationalInterfaceControl.operationalInterface.switch_operational_interface()
 
         def onKClicked(self, tuner):
@@ -529,6 +553,11 @@ if __name__ == "__main__":
                                         Data.getInstance().bypass)
             if newTuner != self.tuner:
                 self.tuner = newTuner
+                if isinstance(newTuner, Tuner):
+                    self.tunerMode.configure(text=newTuner.get_mode_string(), style=newTuner.get_mode_button_style())
+                    self.tunerMode.grid()
+                else:
+                    self.tunerMode.grid_remove()
                 newTuner.show()
             newTuner.update_after_fetch_data()
 
@@ -536,10 +565,10 @@ if __name__ == "__main__":
             self.activeScale.update_scale()
             self.updateTunerForFetchData()
             self.antennas.update_antenna_buttons()  # fetchData is called also on menu close
-            self.ptt.configure(style="Active.Status.TLabel") if Data.getInstance().PTT else self.ptt.configure(
-                style="Inactive.Status.TLabel")
-            self.bias.configure(style="Active.Status.TLabel") if Data.getInstance().BIAS else self.bias.configure(
-                style="Inactive.Status.TLabel")
+            self.ptt.configure(style="Active.DashboardStatus.TLabel" if Data.getInstance().PTT
+                               else "DashboardStatus.TLabel")
+            self.bias.configure(style="Active.DashboardStatus.TLabel" if Data.getInstance().BIAS
+                                else "DashboardStatus.TLabel")
 
         def cancelFetchAndPushCatFrequency(self):
             if self.fetchAndPushCatFrequencyJob is None:

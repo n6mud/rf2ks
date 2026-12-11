@@ -1,7 +1,8 @@
 from tkinter import ttk
 from tkinter import font as tkfont
 
-from PIL import ImageTk, Image
+from PIL import ImageTk, Image, ImageDraw, ImageFont
+from pathlib import Path
 
 style = None
 
@@ -47,6 +48,146 @@ resetErrorImg = None
 largeResetOffImg = None
 largeResetOnImg = None
 
+# Tk stores image names, so keep the Python image objects alive with the theme.
+antenna_images = []
+antenna_button_icon = None
+
+menu_images = []
+
+def rounded_surface(face, edge, corner_color):
+    # A nine-slice border keeps the corners round as the touch target grows.
+    tile = Image.new("RGB", (32, 32), corner_color)
+    draw = ImageDraw.Draw(tile)
+    for inset, color in ((0, edge), (2, face)):
+        box = (inset, inset, 31 - inset, 31 - inset)
+        draw.ellipse(box, fill=color)
+        draw.rectangle((15, inset, 16, 31 - inset), fill=color)
+        draw.rectangle((inset, 15, 31 - inset, 16), fill=color)
+    return ImageTk.PhotoImage(tile)
+
+
+def init_menu_style(style, font):
+    background = style.lookup("TFrame", "background")
+    normal = rounded_surface("#391d20", "#ff5147", background)
+    pressed = rounded_surface("#66282a", "#ff8f87", background)
+    menu_images.extend((normal, pressed))
+    style.element_create("Menu.surface", "image", normal, ("pressed", pressed),
+                         border=15, padding=2, sticky="nsew")
+    style.layout("TouchMenu.TButton", [("Menu.surface", {"sticky": "nsew", "children": [
+        ("Button.focus", {"sticky": "nsew", "children": [
+            ("Button.label", {"sticky": "nsew"})]})]})])
+    style.configure("TouchMenu.TButton", foreground="#ff8f87", font=font, anchor="center")
+    style.map("TouchMenu.TButton", foreground=[("pressed", "#ffffff"), ("active", "#ff8f87")])
+
+
+panel_images = []
+
+def init_dashboard_styles(style):
+    style.configure("Dashboard.TFrame", background="#0A1015")
+    style.layout("DashboardPanel.TFrame", [("Frame.border", {"sticky": "nsew", "children": [("Frame.padding", {"sticky": "nsew"})]})])
+    style.configure("DashboardPanel.TFrame", background="#121b24",
+                    bordercolor="#3b5263", borderwidth=1, relief="solid")
+    style.configure("DashboardTitle.TLabel", background="#121b24", foreground="#e9f0f4",
+                    font=("Helvetica", -19, "bold"))
+    style.configure("TunerSurface.TFrame", background="#0c1319", borderwidth=0, relief="flat")
+    style.configure("DashboardStatus.TLabel", background="#121b24", foreground="#8c9aa6",
+                    font=("Helvetica", -12, "bold"))
+    style.configure("AmplifierBody.TFrame", background="#0c1319", borderwidth=0, relief="flat")
+    style.configure("DashboardMode.TLabel", background="#0c1319", foreground="#35BDF3",
+                    font=("Helvetica", -34, "bold"))
+    style.configure("DashboardModeDot.TLabel", background="#121b24", foreground="#35BDF3",
+                    font=("Helvetica", -48, "bold"))
+    style.configure("Active.DashboardStatus.TLabel", background="#121b24",
+                    foreground="#35BDF3", font=("Helvetica", -12, "bold"))
+    style.configure("DashboardDetail.TLabel", background="#121b24", foreground="#49A99C",
+                    font=("Helvetica", -14, "bold"))
+    style.configure("DashboardSegment.TLabel", background="#121b24", foreground="#c5d5de",
+                    font=("Helvetica", -14, "bold"))
+    style.configure("DashboardFrequency.TLabel", background="#121b24", foreground="#35BDF3",
+                    font=("Helvetica", -29, "bold"))
+    style.configure("DashboardButton.TButton", background="#12384a", foreground="#ffffff",
+                    bordercolor="#35BDF3", lightcolor="#35BDF3", darkcolor="#35BDF3",
+                    font=("Helvetica", -16, "bold"), padding=6)
+    style.map("DashboardButton.TButton", foreground=[("disabled", "#75818a")])
+    style.configure("SecondaryDashboardButton.TButton", background="#1b2935",
+                    foreground="#ffffff", bordercolor="#526878", padding=4,
+                    font=("Helvetica", -13, "bold"))
+    style.configure("ActiveDashboardButton.TButton", background="#12384a",
+                    foreground="#ffffff", bordercolor="#35BDF3", padding=4,
+                    font=("Helvetica", -13, "bold"))
+    for name, face, border in (
+        ("PrimaryDashboardButton", "#124742", "#49A99C"),
+        ("SecondaryDashboardButton", "#1b2935", "#526878"),
+        ("ActiveDashboardButton", "#12384a", "#35BDF3"),
+        ("StandbyToggle", "#0c1319", "#ff0000"),
+        ("OperateToggle", "#0c1319", "#ff0000"),
+    ):
+        surface = rounded_surface(face, border, "#0c1319" if name.endswith("Toggle") else "#121b24")
+        panel_images.append(surface)
+        element = name + ".surface"
+        style.element_create(element, "image", surface, border=15, padding=3, sticky="nsew")
+        label_style = name + ".TLabel"
+        style.layout(label_style, [(element, {"sticky": "nsew", "children": [
+            ("Label.label", {"sticky": "nsew"})]})])
+        style.configure(label_style, foreground="#ffffff", anchor="center",
+                        font=("Helvetica", -16, "bold"), padding=(5, 6), borderwidth=2)
+        style.map(label_style, foreground=[("disabled", "#75818a")])
+    style.configure("SchematicValue.TLabel", background="#121b24", foreground="#ffffff",
+                    font=("Helvetica", -15, "bold"))
+
+    style.configure("StandbyToggle.TButton", background="#17352f", foreground="#ffffff",
+                    bordercolor="#49a99c", font=("Helvetica", -17, "bold"), padding=9)
+    style.configure("OperateToggle.TButton", background="#391d20", foreground="#ffffff",
+                    bordercolor="#ff5147", font=("Helvetica", -17, "bold"), padding=9)
+
+
+    for label in ("DashboardTitle", "DashboardDetail", "DashboardSegment", "DashboardFrequency", "SchematicValue"):
+        style.configure(label + ".TLabel", background="#0c1319")
+    style.configure("DashboardFrequency.TLabel", font=("Helvetica", -35, "bold"))
+    style.configure("PrimaryDashboardButton.TLabel", foreground="#A6F3E8", font=("Helvetica", -21, "bold"))
+
+def menu_button(parent, command):
+    return ttk.Button(parent, text="\u2630  Menu", style="TouchMenu.TButton",
+                      width=10, padding=(8, 8), command=command)
+
+
+def init_antenna_style(style, font):
+    global antenna_button_icon
+    backgrounds = []
+    icons = []
+    corner_color = style.lookup("TFrame", "background")
+    for face, edge, ink, selected in (
+        ("#15242f", "#526878", "#c5d5de", False),
+        ("#12384a", "#35bdf3", "#35bdf3", True),
+        ("#1e5067", "#9be3ff", "#ffffff", True),
+        ("#151a1e", "#303a41", "#75818a", False),
+    ):
+        backgrounds.append(rounded_surface(face, edge, corner_color))
+
+        icon = Image.new("RGBA", (96, 96))
+        pen = ImageDraw.Draw(icon)
+        pen.line([(20, 79), (41, 35), (62, 79), (20, 79)], fill=ink, width=6)
+        pen.line([(33, 57), (54, 69)], fill=ink, width=5)
+        pen.ellipse((35, 25, 47, 37), fill=ink)
+        for radius in (15, 25):
+            box = (41-radius, 31-radius, 41+radius, 31+radius)
+            pen.arc(box, 135, 225, fill=ink, width=5)
+            pen.arc(box, 315, 405, fill=ink, width=5)
+        if selected:
+            pen.line([(64, 48), (73, 57), (91, 35)], fill=ink, width=7)
+        icons.append(ImageTk.PhotoImage(icon.resize((30, 30), Image.LANCZOS)))
+    antenna_images.extend(backgrounds + icons)
+    style.element_create("Antenna.surface", "image", backgrounds[0],
+                         ("disabled", backgrounds[3]), ("pressed", backgrounds[2]),
+                         ("selected", backgrounds[1]), border=15, padding=2, sticky="nsew")
+    style.layout("Antenna.Toolbutton", [("Antenna.surface", {"sticky": "nsew", "children": [
+        ("Toolbutton.focus", {"sticky": "nsew", "children": [
+            ("Toolbutton.label", {"sticky": "nsew"})]})]})])
+    antenna_button_icon = (icons[0], "disabled", icons[3], "pressed", icons[2], "selected", icons[1])
+    style.configure("Antenna.Toolbutton", anchor="center", font=font, foreground="#e9f0f4",
+                    compound="left", padding=(8, 5))
+    style.map("Antenna.Toolbutton", foreground=[("disabled", "#75818a"), ("selected", "#ffffff")])
+
 def initThemes(app):
     global style
     style = ttk.Style()
@@ -84,14 +225,19 @@ def initThemes(app):
     style.configure("Large.OperatingButton.TLabel", font=getStyleFontFromTkFont(font_huge_bold))
     style.configure("Filter.TLabel", background="#e6d875", foreground="#000000", font=getStyleFontFromTkFont(font_tiny_bold))
     style.map("Filter.TLabel", background=[("active", "#b36f19")])
-    style.configure("Antenna.Toolbutton", foreground="#ffffff", background='#666666',anchor='CENTER',
-                    font=getStyleFontFromTkFont(font_large_bold))
-    style.map("Antenna.Toolbutton", foreground=[("selected", '#00ff00'), ("disabled", '#888888')],
-              background=[("disabled", '#333333')])
+    init_antenna_style(style, getStyleFontFromTkFont(font_medium_bold))
+    init_menu_style(style, getStyleFontFromTkFont(font_medium_bold))
+    init_dashboard_styles(style)
     style.configure("Selected.Antenna.Toolbutton.TFrame", background='#666666')
     style.configure("Antenna.Toolbutton.TLabel", background='#666666',
                     font=getStyleFontFromTkFont(font_large_bold))
     style.configure("Selected.Antenna.Toolbutton.TLabel", foreground='#ffff00')
+
+    style.configure("Reading.TFrame", background="#121b24")
+    style.configure("Caption.Reading.TLabel", background="#121b24", foreground="#d7a84a",
+                    font=("Helvetica", -13, "bold"))
+    style.configure("Value.Reading.TLabel", background="#121b24", foreground="#35bdf3",
+                    font=("Helvetica", -20, "bold"))
 
     style.configure("Band.TLabel", font=getStyleFontFromTkFont(font_large_bold))
     style.configure("Yellow.Band.TLabel", foreground="#ffff00")
@@ -100,7 +246,9 @@ def initThemes(app):
     style.configure("Yellow.Hardware.TLabel", foreground="#ffff00")
     style.configure("Red.HardwareStat.TLabel", foreground="#00ff00")
     style.configure("Menu.TLabel", foreground="#ff0000", borderwidth=1, bordercolor="#ff0000", relief="solid")
-    style.configure("Device.TLabel", font=getStyleFontFromTkFont(font_large_bold))
+    style.configure("Device.TLabel", font=("Helvetica", -21, "bold"), foreground="#D7A84A", background="#0A1015")
+    style.configure("Callsign.TLabel", background="#0A1015", foreground="#62D7E8",
+                    font=("Helvetica", -24, "bold"), anchor="center")
     style.configure("Custom.Device.TLabel", font=getStyleFontFromTkFont(font_huge_bold), foreground="#ffff00")
     style.configure("Interface.TLabel", font=getStyleFontFromTkFont(font_large_bold), foreground="#00ff00")
     style.configure("Warning.Status.TLabel", foreground="#ffff00")
@@ -113,8 +261,8 @@ def initThemes(app):
     style.configure("NeighborSegment.Header.Tuner.TLabel", font=getStyleFontFromTkFont(font_tiny_bold), foreground="#ffff00")
     style.configure("K.Header.Tuner.TButton", font=getStyleFontFromTkFont(font_very_huge_bold))
     style.map("K.Header.Tuner.TButton", foreground=[('disabled', "#000000"), ('!disabled', "#bbbbbb")])
-    style.configure("Auto.Mode.Header.Tuner.TLabel", font=getStyleFontFromTkFont(font_small_bold), background="#9ec113", foreground="#000000")
-    style.configure("Manual.Mode.Header.Tuner.TLabel", font=getStyleFontFromTkFont(font_small_bold), background="#ff0000", foreground="#000000")
+    style.configure("Auto.Mode.Header.Tuner.TLabel", font=getStyleFontFromTkFont(font_small_bold), background="#00a9ad", foreground="#071017", padding=(12, 4))
+    style.configure("Manual.Mode.Header.Tuner.TLabel", font=getStyleFontFromTkFont(font_small_bold), background="#121b24", foreground="#35BDF3", padding=(12, 4))
     style.map("Adjust.Tuner.TButton", foreground=[('disabled', "#000000"), ('!disabled', "#bbbbbb")])
     style.configure("NotTuned.Tuner.TLabel", font=getStyleFontFromTkFont(font_large_bold))
     style.configure("Setting.Tuner.TLabel")
@@ -124,7 +272,7 @@ def initThemes(app):
     style.configure("Big.Button.Tuner.TLabel", font=getStyleFontFromTkFont(font_large_bold))
     style.configure("Highlight.Big.Button.Tuner.TLabel", background="#d2923d")
     style.configure("Disabled.Big.Button.Tuner.TLabel", foreground="#666666")
-    style.configure("VersionAndCopyright.TLabel", font=getStyleFontFromTkFont(font_very_tiny))
+    style.configure("VersionAndCopyright.TLabel", font=("Helvetica", -15, "bold"), foreground="#ff8f87", background="#0A1015")
     style.configure("OperatingButton.TLabel", foreground="#ffff00")
     style.configure("Red.OperatingButton.TLabel", foreground="#ff0000")
 

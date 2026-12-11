@@ -47,9 +47,8 @@ class ContestDisplay(Toplevel):
         OperatingButtons(container, True).grid(row=2, column=0, sticky="nwes")
 
 
-        menu = ttk.Label(container, text="Menu", anchor="center", pad=(10, 15), style="Large.Menu.TLabel")
-        menu.bind("<ButtonRelease-1>", lambda _: self.on_menu_clicked(), True)
-        menu.grid(row=2, column=1)
+        menu = themes.menu_button(container, self.on_menu_clicked)
+        menu.grid(row=2, column=1, padx=8, pady=2, sticky="se", ipady=5)
 
         self.update_idletasks()
         self.forward_scale.drawScaleAndBars()

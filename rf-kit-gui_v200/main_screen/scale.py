@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from math import cos, pi, sin, log
-from tkinter import ttk, Canvas, PhotoImage, StringVar
+from tkinter import ttk, Canvas
 
 from PIL import ImageTk, Image
 
@@ -27,7 +27,7 @@ class Scale(ABC, ttk.Frame):
 
 class NeedleScale(Scale):
     circleRadius = 390
-    coveredDegrees = 60  # The Scale covers 60° of the full circle
+    coveredDegrees = 60  # The Scale covers 60ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â° of the full circle
     forwardStartPoint = (429, 428)
     reflectedStartPoint = (129, 431)
     scaleFactors = [10, 1, 100]  # 0: Standby, 1: Operate, 2: Tune
@@ -125,223 +125,42 @@ class NeedleScale(Scale):
 
 
 class BarScale(Scale):
-    FORWARD_ONLY_PERCENTAGE = 0.35
-
-    class ScaleData:
-        maxForward: int
-        maxReflected: int
-        imageName: str
-        image: PhotoImage
-        only_forward_image: PhotoImage
-
-        def __init__(self, maxForward, maxReflected, imageName):
-            self.maxForward = maxForward
-            self.maxReflected = maxReflected
-            self.imageName = imageName
-
-        def create_image(self, width, height):
-            img = Image.open(self.imageName)
-            img = img.resize((width, height), Image.ANTIALIAS)
-            self.image = ImageTk.PhotoImage(img)
-
-        def create_only_forward_image(self, width, height):
-            img = Image.open(self.imageName)
-            img = img.resize((width, int(height // BarScale.FORWARD_ONLY_PERCENTAGE)), Image.ANTIALIAS)
-            img = img.crop((0,0,width,height))  #left, upper, right, and lower
-            self.only_forward_image = ImageTk.PhotoImage(img)
-
-
-    scaleData = [ScaleData(200, 25, "resources/balken1.png"),  # 0: Standby
-                 ScaleData(2000, 250, "resources/balken2.png")]  # 1: Operate
-
-
     def __init__(self, container, scale_click_callback=None, only_forward=False):
         super().__init__(container, scale_click_callback)
         self.onlyForward = only_forward
-
-        self.scaleImageOnCanvas = None
-        self.activeScaleIndex = 0
-        self.activeScaleData = self.scaleData[self.activeScaleIndex]
-
-        self.fpercentage = 0
-        self.rpercentage = 0
-        self.swrpercentage = 0
-
-        self.width = None
-        self.calculation_base_height = None
-
-        self.barHeight = None
-        self.maxIndicatorWidth = None
-        self.fullBarWidth = None
-        self.scaleStartX = None
-        self.nullValueX = None
-        self.forwardStartPoint = None
-        self.reflectedStartPoint = None
-        self.swrStartPoint = None
+        self.canvas.configure(background="#0c1319")
 
     def drawScaleAndBars(self):
-        # Call update_idletasks to make all geometry changes active so that winfo_width/height return correct values
         self.update_idletasks()
-        self.width = self.canvas.winfo_width()
-        height = self.canvas.winfo_height()
-        self.calculation_base_height = int(height // BarScale.FORWARD_ONLY_PERCENTAGE) if self.onlyForward else height
+        width = self.canvas.winfo_width()
+        height = self.canvas.winfo_height() / (1 if self.onlyForward else 3)
+        label_font = ("Helvetica", -round(height * 0.13), "bold")
+        digit_font = ("Helvetica", -round(min(height * 0.62, width * 0.16)), "bold")
 
-        self.barHeight = (31 * self.calculation_base_height) // 480
-        self.maxIndicatorWidth = (8 * self.width) // 700
-        self.fullBarWidth = (651 * self.width) // 700
-        self.scaleStartX = (20 * self.width) // 700
-        self.nullValueX = self.scaleStartX + self.maxIndicatorWidth // 2
-        self.forwardStartPoint = (self.scaleStartX, (62 * self.calculation_base_height) // 480)
-        self.reflectedStartPoint = (self.scaleStartX,  (224 * self.calculation_base_height) // 480)
-        self.swrStartPoint = (self.scaleStartX, (382 * self.calculation_base_height) // 480)
+        def readout(row, column, label, color):
+            x = width * (0.25 + 0.5 * column)
+            self.canvas.create_text(x, height * (row + 0.17), text=label,
+                                    fill=color, font=label_font)
+            return self.canvas.create_text(x, height * (row + 0.60),
+                                           fill=color, font=digit_font)
 
-        # Create the images for the scales
-        if self.onlyForward:
-            [scaleData.create_only_forward_image(self.width, height) for scaleData in self.scaleData]
-            self.scaleImageOnCanvas = self.canvas.create_image(0, 0, image=self.activeScaleData.only_forward_image, anchor="nw")
-        else:
-            [scaleData.create_image(self.width, height) for scaleData in self.scaleData]
-            self.scaleImageOnCanvas = self.canvas.create_image(0, 0, image=self.activeScaleData.image, anchor="nw")
+        def pair(row, label, peak_label):
+            return (readout(row, 0, label, "#35bdf3"),
+                    readout(row, 1, peak_label, "#d7a84a"))
 
-
-        self.drawBars()
-
-    def calculateForwardCoordinates(self, percentage):
-        if percentage < 0:
-            percentage = 0
-        elif percentage > 1:
-            percentage = 1
-        x = self.nullValueX + self.fullBarWidth * percentage
-        y = self.forwardStartPoint[1] + self.barHeight
-        return x, y
-
-    def calculateReflectedCoordinates(self, percentage):
-        if percentage < 0:
-            percentage = 0
-        elif percentage > 1:
-            percentage = 1
-        x = self.nullValueX + self.fullBarWidth * percentage
-        y = self.reflectedStartPoint[1] + self.barHeight
-        return x, y
-
-    def calculateSWRCoordinates(self, percentage):
-        if percentage < 0:
-            percentage = 0
-        elif percentage > 1:
-            percentage = 1
-        x = self.nullValueX + self.fullBarWidth * percentage
-        y = self.swrStartPoint[1] + self.barHeight
-        return x, y
-
-    def calculateMaxIndicatorCoordinates(self, y1, percentage):
-        if percentage < 0:
-            percentage = 0
-        elif percentage > 1:
-            percentage = 1
-        x1 = self.scaleStartX + self.fullBarWidth * percentage
-        x2 = x1 + self.maxIndicatorWidth
-        y2 = y1 + self.barHeight
-        return x1, y1, x2, y2
-
-    def drawBars(self):
-        barOptions = {"fill": "#007aff"}
-        self.forwardBar = self.canvas.create_rectangle(*self.forwardStartPoint,
-                                                       *(self.calculateForwardCoordinates(self.fpercentage)),
-                                                       barOptions)
+        self.forward = pair(0, "Forward Power (W)", "Peak Power (W)")
         if not self.onlyForward:
-            self.reflectedBar = self.canvas.create_rectangle(*self.reflectedStartPoint,
-                                                             *(self.calculateReflectedCoordinates(self.rpercentage)),
-                                                             barOptions)
-            self.swrBar = self.canvas.create_rectangle(*self.swrStartPoint,
-                                                       *(self.calculateSWRCoordinates(self.swrpercentage)))
-        barOptions = {"fill": "yellow"}
-        self.forwardMaxIndicator = self.canvas.create_rectangle(
-            *self.calculateMaxIndicatorCoordinates(self.forwardStartPoint[1], 0),
-            barOptions)
-        if not self.onlyForward:
-            self.reflectedMaxIndicator = self.canvas.create_rectangle(
-                *self.calculateMaxIndicatorCoordinates(self.reflectedStartPoint[1], 0),
-                barOptions)
-            self.swrMaxIndicator = self.canvas.create_rectangle(
-                *self.calculateMaxIndicatorCoordinates(self.swrStartPoint[1], 0),
-                barOptions)
-        style = "Huge.Scale.TLabel" if self.onlyForward else "Scale.TLabel"
-        label = ttk.Label(self.canvas, text="Forward", style=style)
-        self.canvas.create_window(((338 * self.width) // 700, (18 * self.calculation_base_height) // 480), window=label)
-        if not self.onlyForward:
-            label = ttk.Label(self.canvas, text="Reflected", style=style)
-            self.canvas.create_window(((338 * self.width) // 700, (180 * self.calculation_base_height) // 480), window=label)
-            label = ttk.Label(self.canvas, text="SWR", style=style)
-            self.canvas.create_window(((338 * self.width) // 700, (337 * self.calculation_base_height) // 480), window=label)
-        # Create the value labels
-        label = ttk.Label(self.canvas, textvariable=Data.getInstance().vars.forwardValueVar, style="Value."+style)
-        self.canvas.create_window(((689 * self.width) // 700, (142 * self.calculation_base_height) // 480), anchor="e", window=label)
-        if not self.onlyForward:
-            label = ttk.Label(self.canvas, textvariable=Data.getInstance().vars.reflectedValueVar, style="Value."+style)
-            self.canvas.create_window(((689 * self.width) // 700, (304 * self.calculation_base_height) // 480), anchor="e", window=label)
-            label = ttk.Label(self.canvas, textvariable=Data.getInstance().vars.swrValueVar, style="Value."+style)
-            self.canvas.create_window(((689 * self.width) // 700, (460 * self.calculation_base_height) // 480), anchor="e", window=label)
-
-    def calculateFPercentage(self, val):
-        return val / self.activeScaleData.maxForward
-
-    def calculateRPercentage(self, val):
-        return val / self.activeScaleData.maxReflected
-
-    def calculateSWRPercentage(self, val):
-        if val < 1:
-            return 0
-        return min(log(val, 1.1575) / 13.1, 1)
-
-    def updateSWRBarColorForCoords(self, coords):
-        x = coords[0]
-        if x >= (278 * self.width) // 700:
-            color = "#d93919"
-        elif x >= (162 * self.width) // 700:
-            color = "#e48f12"
-        else:
-            color = "#9dc10b"
-        self.canvas.itemconfig(self.swrBar, fill=color)
+            self.reflected = pair(1, "Reflected Power (W)", "Peak Reflected Power (W)")
+            self.swr = pair(2, "SWR", "Peak SWR")
+        self.update_scale()
 
     def update_scale(self):
-        # Switch to the correct scale
-        self.switchToScale(1 if Data.getInstance().inOperate else 0)
-        # Update the bars
-        self.fpercentage = self.calculateFPercentage(Data.getInstance().P_F)
+        data = Data.getInstance()
+        self.update_pair(self.forward, data.P_F, data.overall_max_P_F, ",.0f")
         if not self.onlyForward:
-            self.rpercentage = self.calculateRPercentage(Data.getInstance().P_R)
-            self.swrpercentage = self.calculateSWRPercentage(Data.getInstance().SWR)
-        forwardCoordinates = self.calculateForwardCoordinates(self.fpercentage)
-        self.canvas.coords(self.forwardBar, *self.forwardStartPoint, *forwardCoordinates)
-        if not self.onlyForward:
-            reflectedCoordinates = self.calculateReflectedCoordinates(self.rpercentage)
-            self.canvas.coords(self.reflectedBar, *self.reflectedStartPoint, *reflectedCoordinates)
-            swrCoordinates = self.calculateSWRCoordinates(self.swrpercentage)
-            self.canvas.coords(self.swrBar, *self.swrStartPoint, *swrCoordinates)
-        # Update the max indicators
-        self.canvas.coords(self.forwardMaxIndicator,
-                           *self.calculateMaxIndicatorCoordinates(self.forwardStartPoint[1],
-                                                                  self.calculateFPercentage(
-                                                                      Data.getInstance().max_P_F)))
+            self.update_pair(self.reflected, data.P_R, data.overall_max_P_R, ",.0f")
+            self.update_pair(self.swr, data.SWR, data.overall_max_SWR, ".2f")
 
-        if not self.onlyForward:
-            self.canvas.coords(self.reflectedMaxIndicator,
-                               *self.calculateMaxIndicatorCoordinates(self.reflectedStartPoint[1],
-                                                                      self.calculateRPercentage(
-                                                                          Data.getInstance().max_P_R)))
-            self.canvas.coords(self.swrMaxIndicator,
-                               *self.calculateMaxIndicatorCoordinates(self.swrStartPoint[1],
-                                                                      self.calculateSWRPercentage(
-                                                                          Data.getInstance().max_SWR)))
-            self.updateSWRBarColorForCoords(swrCoordinates)
-        if self.onlyForward:
-            self.canvas.itemconfig(self.scaleImageOnCanvas, image=self.activeScaleData.only_forward_image)
-        else:
-            self.canvas.itemconfig(self.scaleImageOnCanvas, image=self.activeScaleData.image)
-
-    def switchToScale(self, index):
-        if index == self.activeScaleIndex:
-            return
-        self.activeScaleIndex = index
-        self.activeScaleData = self.scaleData[index]
-        self.update_scale()
+    def update_pair(self, items, current, peak, number_format):
+        self.canvas.itemconfigure(items[0], text=format(current, number_format))
+        self.canvas.itemconfigure(items[1], text=format(peak, number_format))

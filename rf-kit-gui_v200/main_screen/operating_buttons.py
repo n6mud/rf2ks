@@ -1,6 +1,6 @@
 import timeit
 from abc import ABC, abstractmethod
-from tkinter import ttk, StringVar
+from tkinter import Canvas, ttk, StringVar
 
 from PIL import Image, ImageTk
 
@@ -76,9 +76,9 @@ class TuneButton(OperatingButton):
 
 class ResetButton(OperatingButton):
     def __init__(self, container, large=False):
-        self.onStyle = "On.Reset.Large.OperatingButton.TLabel" if large else "On.Reset.OperatingButton.TLabel"
-        self.offStyle = "Off.Reset.Large.OperatingButton.TLabel" if large else "Off.Reset.OperatingButton.TLabel"
-        super().__init__(container, "Reset", style=self.offStyle)
+        self.onStyle = "ActiveDashboardButton.TLabel"
+        self.offStyle = "SecondaryDashboardButton.TLabel"
+        super().__init__(container, "Reset", anchor="center", style=self.offStyle)
         self.bind("<ButtonRelease-1>", self.onResetClicked)
         self.flashResetJob = None
         self.isEnabled = True
@@ -109,6 +109,7 @@ class ResetButton(OperatingButton):
         else:
             self.isEnabled = False
 
+        self.state(["disabled"] if not self.isEnabled or Data.getInstance().PTT else ["!disabled"])
         if Data.getInstance().vars.status.get():  # error message visible
             self.state(['alternate'])
         else:
@@ -117,9 +118,9 @@ class ResetButton(OperatingButton):
 
 class OperateStandbyButton(OperatingButton):
     def __init__(self, container, large=False):
-        self.operateStyle = "Operate.Large.OperatingButton.TLabel" if large else "Operate.OperatingButton.TLabel"
-        self.standbyStyle = "Standby.Large.OperatingButton.TLabel" if large else "Standby.OperatingButton.TLabel"
-        super().__init__(container, "Standby", style=self.standbyStyle)
+        self.operateStyle = "OperateToggle.TLabel"
+        self.standbyStyle = "StandbyToggle.TLabel"
+        super().__init__(container, "Standby", anchor="center", style=self.standbyStyle)
         self.bind("<ButtonRelease-1>", self.onStandbyOperateClicked)
         self.isEnabled = True
 
@@ -148,26 +149,41 @@ class OperateStandbyButton(OperatingButton):
         else:
             self.isEnabled = False
 
+        self.state(["disabled"] if not self.isEnabled or Data.getInstance().PTT else ["!disabled"])
         if Data.getInstance().inOperate:
-            self.configure(style=self.operateStyle, text="Operate")
+            self.configure(style=self.operateStyle, text="Standby")
         else:
-            self.configure(style=self.standbyStyle, text="Standby")
+            self.configure(style=self.standbyStyle, text="Operate")
 
 
 class OperatingButtons(ttk.Frame):
-
     def __init__(self, container, contest=False):
-        super().__init__(container)
-
-        if not contest:
-            self.columnconfigure(0, weight=1)
+        super().__init__(container, style="AmplifierBody.TFrame")
+        self.columnconfigure(0, weight=3)
         self.columnconfigure(1, weight=1)
-        self.columnconfigure(2, weight=1)
-
-        if not contest:
-            self.tune = TuneButton(self)
-            self.tune.grid(row=0, column=0)
+        self.rowconfigure(0, weight=1)
+        self.rowconfigure(1, weight=0)
+        indicator = ttk.Frame(self, style="AmplifierBody.TFrame")
+        indicator.grid(row=0, column=0, columnspan=2)
+        self.statusDot = Canvas(indicator, width=30, height=30, background="#0c1319",
+                                highlightthickness=0, borderwidth=0)
+        self.dot = self.statusDot.create_oval(2, 2, 28, 28, outline="")
+        self.statusDot.pack(side="left", padx=(0, 9))
+        self.status = ttk.Label(indicator, anchor="center", style="DashboardMode.TLabel")
+        self.status.pack(side="left")
         self.reset = ResetButton(self, contest)
-        self.reset.grid(row=0, column=1, sticky="n")
+        self.reset.grid(row=1, column=1, padx=(3, 0), sticky="nsew")
         self.standbyOperate = OperateStandbyButton(self, contest)
-        self.standbyOperate.grid(row=0, column=2)
+        self.standbyOperate.grid(row=1, column=0, padx=(0, 3), sticky="nsew")
+        Data.getInstance().register_fetch_watcher(self.update_status)
+        self.update_status()
+
+    def update_status(self):
+        operate = Data.getInstance().inOperate
+        self.status.configure(text=("OPERATE" if operate else "STANDBY"),
+                              foreground=("#ff5147" if operate else "#35BDF3"))
+        self.statusDot.itemconfigure(self.dot, fill=("#ff5147" if operate else "#35BDF3"))
+
+    def destroy(self):
+        Data.getInstance().unregister_fetch_watcher(self.update_status)
+        super().destroy()

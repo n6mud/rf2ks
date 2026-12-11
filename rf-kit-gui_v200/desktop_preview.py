@@ -1,4 +1,5 @@
 """Local hardware stand-ins for the RF2KS touchscreen preview."""
+from time import monotonic
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,21 +35,31 @@ class PreviewController:
         self.scene("Standby")
 
     def scene(self, name):
+        self.tuning_until = 0
+        self.tune_drive = name == "Tune ready (10 W)"
         self.operate = name in ("Operate", "Transmit", "High SWR")
-        self.tx = name in ("Transmit", "High SWR")
+        self.tx = self.tune_drive or name in ("Transmit", "High SWR")
         self.fault = name == "High SWR"
 
     def get_all_values(self):
-        forward = 800 if self.tx else 0
+        forward = 10 if self.tune_drive else (800 if self.tx else 0)
         reflected = (200 if self.fault else 8) if self.tx else 0
         swr = 3 if self.fault else 1.22
         tuner = Data.TunerState.AUTO if self.auto else Data.TunerState.MANUAL
+        if monotonic() < self.tuning_until:
+            tuner = (Data.TunerState.AUTO_TUNING_FROM_AUTO if self.auto
+                     else Data.TunerState.AUTO_TUNING)
+        elif self.tuning_until:
+            self.tuning_until = 0
+            self.inductance, self.capacitance = 210, 82
+            if self.auto:
+                self.store_tuner()
         error = Data.ErrorState.HIGH_SWR if self.fault else Data.ErrorState.NONE
         # Same field order as the controller packet decoded by Data.updateAllValues.
         return (267, 0, 53.5, 22 if self.tx else 0.4, 42 if self.tx else 29,
                 0, forward, 0, 0, 0, reflected, swr, 14200000, 3, 14200000,
                 self.inductance, self.capacitance, self.bypass, self.k, self.tx,
-                self.tx, BANDS.index("20m"), self.antenna, tuner.value,
+                self.tx and self.operate, BANDS.index("20m"), self.antenna, tuner.value,
                 error.value, self.operate, 1, self.external_antenna)
 
     def get_default_antennas(self):
@@ -118,7 +129,7 @@ class PreviewController:
         self.inductance, self.capacitance = self.stored
 
     def autotune(self):
-        self.inductance, self.capacitance = 180, 75
+        self.tuning_until = monotonic() + 1.5
 
     def switch_operational_interface(self):
         names = ("UNIV", "CAT", "UDP", "TCI")
@@ -153,7 +164,7 @@ def run_preview(app_class):
             self.menu_window = None
             menu = Menu(self)
             scenes = Menu(menu, tearoff=False)
-            for name in ("Standby", "Operate", "Transmit", "High SWR"):
+            for name in ("Standby", "Tune ready (10 W)", "Operate", "Transmit", "High SWR"):
                 scenes.add_command(label=name, command=lambda n=name: controller.scene(n))
             menu.add_cascade(label="Simulated state", menu=scenes)
             self.configure(menu=menu, background="black")
