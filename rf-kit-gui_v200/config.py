@@ -13,6 +13,7 @@ OPERATIONAL_INTERFACE_KEY = "operational_interface"
 CAT_CONFIG_KEY = "cat_config"
 CURSOR_KEY = "cursor"
 LOW_POWER_KEY = "is_low_power"
+AUDIO_OUTLAWS_BACKGROUND_KEY = "audio_outlaws_background"
 UDP_CONFIG_KEY = "udp_config"
 SELECTED_ANTENNAS_KEY = "selected_antennas"
 SLEEP_TIMER_KEY = "sleep_timer"
@@ -44,6 +45,8 @@ class Config(JsonFileStorageABC):
         self.catConfig = CatConfig(**self.load_with_default(CAT_CONFIG_KEY, {"rig": None, "baud_rate": None}))
         self.cursorVar = StringVar(value=self.load_with_default(CURSOR_KEY, 'none'))
         self.isLowPower = BooleanVar(value=self.load_with_default(LOW_POWER_KEY, True))
+        self.audioOutlawsBackground = BooleanVar(
+            value=self.load_with_default(AUDIO_OUTLAWS_BACKGROUND_KEY, True))
         self.udpConfig = self.load_with_default(UDP_CONFIG_KEY, {"port": 12060})
         self.savedSelectedAntennasPerBand = self.load_with_default(SELECTED_ANTENNAS_KEY, list(list(True for _ in range(0, 4)) for _ in range(0, 11)))
         self.selectedAntennasPerBand = two_dim_booleans_to_boolean_vars(self.savedSelectedAntennasPerBand)
@@ -76,6 +79,9 @@ class Config(JsonFileStorageABC):
 
     def save_cursor(self):
         self.save(CURSOR_KEY, self.cursorVar.get())
+
+    def save_audio_outlaws_background(self):
+        self.save(AUDIO_OUTLAWS_BACKGROUND_KEY, self.audioOutlawsBackground.get())
 
     def save_high_low_power(self):
         self.save(LOW_POWER_KEY, self.isLowPower.get())

@@ -1,9 +1,11 @@
 from abc import ABC, abstractmethod
 from math import cos, pi, sin, log
+from pathlib import Path
 from tkinter import ttk, Canvas
 
 from PIL import ImageTk, Image
 
+from config import Config
 from data import Data
 from dimensions import DIMENSIONS
 
@@ -130,6 +132,13 @@ class BarScale(Scale):
         self.onlyForward = only_forward
         self.canvas.configure(background="#0c1319")
         self.forward = None
+        image_path = Path(__file__).resolve().parents[1] / "resources" / "audio-outlaws.jpg"
+        with Image.open(str(image_path)) as source:
+            self.powerBackground = source.convert("RGB")
+        self.powerBackgroundImage = None
+        self.backgroundSetting = Config.get_instance().audioOutlawsBackground
+        self.backgroundTrace = self.backgroundSetting.trace_add(
+            "write", lambda *args: self.drawScaleAndBars())
         self.canvas.bind("<Configure>", lambda event: self.drawScaleAndBars())
 
     def drawScaleAndBars(self):
@@ -138,6 +147,14 @@ class BarScale(Scale):
         if width <= 1 or canvas_height <= 1:
             return
         self.canvas.delete("all")
+        if self.backgroundSetting.get():
+            artwork = self.powerBackground.resize((width, canvas_height), Image.ANTIALIAS)
+            background = Image.blend(
+                Image.new("RGB", artwork.size, "#0c1319"), artwork, 0.20)
+            self.powerBackgroundImage = ImageTk.PhotoImage(background)
+            self.canvas.create_image(0, 0, anchor="nw", image=self.powerBackgroundImage)
+        else:
+            self.powerBackgroundImage = None
         height = canvas_height / (1 if self.onlyForward else 3)
         label_font = ("Helvetica", -round(height * 0.13), "bold")
         digit_font = ("Helvetica", -round(min(height * 0.62, width * 0.16)), "bold")
@@ -167,6 +184,10 @@ class BarScale(Scale):
         if not self.onlyForward:
             self.update_pair(self.reflected, data.P_R, data.overall_max_P_R, ",.0f")
             self.update_pair(self.swr, data.SWR, data.overall_max_SWR, ".2f")
+
+    def destroy(self):
+        self.backgroundSetting.trace_remove("write", self.backgroundTrace)
+        super().destroy()
 
     def update_pair(self, items, current, peak, number_format):
         self.canvas.itemconfigure(items[0], text=format(current, number_format))

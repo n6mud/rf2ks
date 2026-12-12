@@ -255,6 +255,12 @@ class SettingsTab(ttk.Frame):
         entry.bind("<ButtonRelease-1>", lambda e: Keyboard(self, Config.get_instance().customDeviceNameVar, lambda: Config.get_instance().saveCustomDeviceName()))
         entry.bind("")
         entry.grid(row=0, column=1, padx=(10, 0), sticky="we")
+        window_elements.create_check_button_with_text(
+            container, text="Show Audio Outlaws background",
+            variable=Config.get_instance().audioOutlawsBackground,
+            command=Config.get_instance().save_audio_outlaws_background,
+            style="Small.TCheckbutton"
+        ).grid(row=1, column=0, columnspan=2, pady=(10, 0), sticky="w")
         Config.get_instance().customDeviceNameVar.trace("w", lambda *args: self.limitPersonalizationTextLength())
 
     def createAdditionalSettingsContainer(self):

@@ -167,12 +167,25 @@ if __name__ == "__main__":
     class DeviceName(ttk.Frame):
 
         def __init__(self, container):
-            super().__init__(container, padding=(20, 5), style="Dashboard.TFrame")
+            super().__init__(container, padding=(20, 2), style="Dashboard.TFrame")
 
             self.rowconfigure(0, weight=1)
             self.columnconfigure(0, weight=1)
 
             self.createDeviceName()
+            self.driveLabel = ttk.Label(self, style="Drive.TLabel")
+            self.driveLabel.grid(row=0, column=1, padx=(12, 0), sticky="w")
+            self.lowDriveSetting = Config.get_instance().isLowPower
+            self.driveTrace = self.lowDriveSetting.trace_add("write", self.updateDriveLabel)
+            self.updateDriveLabel()
+
+        def updateDriveLabel(self, *args):
+            self.driveLabel.configure(
+                text="High Drive" if self.lowDriveSetting.get() else "Low Drive")
+
+        def destroy(self):
+            self.lowDriveSetting.trace_remove("write", self.driveTrace)
+            super().destroy()
 
         def createDeviceName(self):
             ttk.Label(self, textvariable=Data.getInstance().vars.deviceName, anchor="sw", style="Device.TLabel") \
@@ -345,7 +358,7 @@ if __name__ == "__main__":
             bottom_container.columnconfigure(1, weight=1)
             self.deviceNames = DeviceName(bottom_container)
             self.deviceNames.grid(row=0, column=0, sticky="w")
-            ttk.Label(bottom_container, text="N   6   M   U   D",
+            ttk.Label(bottom_container, textvariable=Config.get_instance().customDeviceNameVar,
                       style="Callsign.TLabel").grid(row=0, column=1)
             self.versionAndCopyright = VersionAndCopyright(bottom_container)
             self.versionAndCopyright.grid(row=0, column=2, sticky="e")

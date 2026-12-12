@@ -1,6 +1,8 @@
 """Local hardware stand-ins for the RF2KS touchscreen preview."""
 from time import monotonic
 import json
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from tkinter import Menu, StringVar, Tk, Toplevel, ttk
@@ -208,5 +210,45 @@ def run_preview(app_class):
         jsonFileStorageABC.GUI_STATICS_FOLDER = directory
         Path(directory, "config.json").write_text(json.dumps({
             "customDeviceName": "RF-KIT", "ftp": {}}))
+        source_root = Path(__file__).resolve().parent
+
+        def file_snapshot():
+            files = list(source_root.rglob("*.py"))
+            files.extend((source_root / "resources").rglob("*"))
+            files.append(source_root / "VERSION")
+            return {
+                str(path): (path.stat().st_mtime_ns, path.stat().st_size)
+                for path in files
+                if path.is_file() and "hamlib" not in path.parts
+                and "__pycache__" not in path.parts
+            }
+
         app = Preview()
+        previous_files = file_snapshot()
+        pending_files = None
+        reload_requested = False
+
+        def check_for_changes():
+            nonlocal previous_files, pending_files, reload_requested
+            try:
+                current_files = file_snapshot()
+            except OSError:
+                app.after(500, check_for_changes)
+                return
+            if current_files != previous_files:
+                if current_files == pending_files:
+                    reload_requested = True
+                    app.destroy()
+                    return
+                pending_files = current_files
+            else:
+                pending_files = None
+            app.after(500, check_for_changes)
+
+        app.after(500, check_for_changes)
         app.mainloop()
+
+    if reload_requested:
+        subprocess.Popen(
+            [sys.executable, "-B", str(source_root / "main.py"), "--preview"],
+            cwd=str(source_root))

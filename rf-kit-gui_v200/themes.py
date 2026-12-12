@@ -263,6 +263,8 @@ def initThemes(app):
     style.configure("Red.HardwareStat.TLabel", foreground="#00ff00")
     style.configure("Menu.TLabel", foreground="#ff0000", borderwidth=1, bordercolor="#ff0000", relief="solid")
     style.configure("Device.TLabel", font=("Helvetica", -21, "bold"), foreground="#D7A84A", background="#0A1015")
+    style.configure("Drive.TLabel", font=("Helvetica", -15, "bold"),
+                    foreground="#D7A84A", background="#0A1015")
     style.configure("Callsign.TLabel", background="#0A1015", foreground="#62D7E8",
                     font=("Helvetica", -24, "bold"), anchor="center")
     style.configure("Custom.Device.TLabel", font=getStyleFontFromTkFont(font_huge_bold), foreground="#ffff00")
