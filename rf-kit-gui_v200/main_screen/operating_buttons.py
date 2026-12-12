@@ -76,8 +76,8 @@ class TuneButton(OperatingButton):
 
 class ResetButton(OperatingButton):
     def __init__(self, container, large=False):
-        self.onStyle = "ActiveDashboardButton.TLabel"
-        self.offStyle = "SecondaryDashboardButton.TLabel"
+        self.onStyle = "ResetActiveDashboardButton.TLabel"
+        self.offStyle = "ResetDashboardButton.TLabel"
         super().__init__(container, "Reset", anchor="center", style=self.offStyle)
         self.bind("<ButtonRelease-1>", self.onResetClicked)
         self.flashResetJob = None
@@ -117,7 +117,8 @@ class ResetButton(OperatingButton):
 
 
 class OperateStandbyButton(OperatingButton):
-    def __init__(self, container, large=False):
+    def __init__(self, container, large=False, show_current_mode=False):
+        self.show_current_mode = show_current_mode
         self.operateStyle = "OperateToggle.TLabel"
         self.standbyStyle = "StandbyToggle.TLabel"
         super().__init__(container, "Standby", anchor="center", style=self.standbyStyle)
@@ -151,9 +152,9 @@ class OperateStandbyButton(OperatingButton):
 
         self.state(["disabled"] if not self.isEnabled or Data.getInstance().PTT else ["!disabled"])
         if Data.getInstance().inOperate:
-            self.configure(style=self.operateStyle, text="Standby")
+            self.configure(style=self.operateStyle, text="Operate" if self.show_current_mode else "Standby")
         else:
-            self.configure(style=self.standbyStyle, text="Operate")
+            self.configure(style=self.standbyStyle, text="Standby" if self.show_current_mode else "Operate")
 
 
 class OperatingButtons(ttk.Frame):

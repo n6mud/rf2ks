@@ -129,11 +129,16 @@ class BarScale(Scale):
         super().__init__(container, scale_click_callback)
         self.onlyForward = only_forward
         self.canvas.configure(background="#0c1319")
+        self.forward = None
+        self.canvas.bind("<Configure>", lambda event: self.drawScaleAndBars())
 
     def drawScaleAndBars(self):
-        self.update_idletasks()
         width = self.canvas.winfo_width()
-        height = self.canvas.winfo_height() / (1 if self.onlyForward else 3)
+        canvas_height = self.canvas.winfo_height()
+        if width <= 1 or canvas_height <= 1:
+            return
+        self.canvas.delete("all")
+        height = canvas_height / (1 if self.onlyForward else 3)
         label_font = ("Helvetica", -round(height * 0.13), "bold")
         digit_font = ("Helvetica", -round(min(height * 0.62, width * 0.16)), "bold")
 
@@ -155,6 +160,8 @@ class BarScale(Scale):
         self.update_scale()
 
     def update_scale(self):
+        if self.forward is None:
+            return
         data = Data.getInstance()
         self.update_pair(self.forward, data.P_F, data.overall_max_P_F, ",.0f")
         if not self.onlyForward:

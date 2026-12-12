@@ -54,12 +54,21 @@ antenna_button_icon = None
 
 menu_images = []
 
-def rounded_surface(face, edge, corner_color):
+def rounded_surface(face, edge, corner_color, radius=None):
     # A nine-slice border keeps the corners round as the touch target grows.
     tile = Image.new("RGB", (32, 32), corner_color)
     draw = ImageDraw.Draw(tile)
     for inset, color in ((0, edge), (2, face)):
         box = (inset, inset, 31 - inset, 31 - inset)
+        if radius is not None:
+            corner = max(1, radius - inset)
+            left, top, right, bottom = box
+            for x in (left, right - 2 * corner):
+                for y in (top, bottom - 2 * corner):
+                    draw.ellipse((x, y, x + 2 * corner, y + 2 * corner), fill=color)
+            draw.rectangle((left + corner, top, right - corner, bottom), fill=color)
+            draw.rectangle((left, top + corner, right, bottom - corner), fill=color)
+            continue
         draw.ellipse(box, fill=color)
         draw.rectangle((15, inset, 16, 31 - inset), fill=color)
         draw.rectangle((inset, 15, 31 - inset, 16), fill=color)
@@ -119,10 +128,14 @@ def init_dashboard_styles(style):
         ("PrimaryDashboardButton", "#124742", "#49A99C"),
         ("SecondaryDashboardButton", "#1b2935", "#526878"),
         ("ActiveDashboardButton", "#12384a", "#35BDF3"),
-        ("StandbyToggle", "#0c1319", "#ff0000"),
-        ("OperateToggle", "#0c1319", "#ff0000"),
+        ("ResetDashboardButton", "#1e252b", "#596168"),
+        ("ResetActiveDashboardButton", "#12384a", "#35BDF3"),
+        ("StandbyToggle", "#063943", "#00c8db"),
+        ("OperateToggle", "#3a080b", "#ff171c"),
     ):
-        surface = rounded_surface(face, border, "#0c1319" if name.endswith("Toggle") else "#121b24")
+        surface = rounded_surface(face, border,
+                                  "#0c1319" if name.endswith("Toggle") or name.startswith("Reset") else "#121b24",
+                                  radius=6 if name.startswith("Reset") else None)
         panel_images.append(surface)
         element = name + ".surface"
         style.element_create(element, "image", surface, border=15, padding=3, sticky="nsew")
@@ -132,13 +145,15 @@ def init_dashboard_styles(style):
         style.configure(label_style, foreground="#ffffff", anchor="center",
                         font=("Helvetica", -16, "bold"), padding=(5, 6), borderwidth=2)
         style.map(label_style, foreground=[("disabled", "#75818a")])
+    for reset_style in ("ResetDashboardButton.TLabel", "ResetActiveDashboardButton.TLabel"):
+        style.configure(reset_style, width=10, padding=(12, 6))
     style.configure("SchematicValue.TLabel", background="#121b24", foreground="#ffffff",
                     font=("Helvetica", -15, "bold"))
 
-    style.configure("StandbyToggle.TButton", background="#17352f", foreground="#ffffff",
-                    bordercolor="#49a99c", font=("Helvetica", -17, "bold"), padding=9)
-    style.configure("OperateToggle.TButton", background="#391d20", foreground="#ffffff",
-                    bordercolor="#ff5147", font=("Helvetica", -17, "bold"), padding=9)
+    style.configure("StandbyToggle.TLabel", font=("Helvetica", -29, "bold"), padding=(12, 15),
+                    background="#063943", foreground="#00c8db")
+    style.configure("OperateToggle.TLabel", font=("Helvetica", -29, "bold"), padding=(12, 15),
+                    background="#3a080b", foreground="#ffffff")
 
 
     for label in ("DashboardTitle", "DashboardDetail", "DashboardSegment", "DashboardFrequency", "SchematicValue"):
@@ -221,6 +236,7 @@ def initThemes(app):
     style.configure("Value.Scale.TLabel", font=getStyleFontFromTkFont(font_medium_bold))
     style.configure("Value.Huge.Scale.TLabel", font=getStyleFontFromTkFont(font_huge_bold))
     style.configure("Status.TLabel", foreground="#ff0000", font=getStyleFontFromTkFont(font_large_bold))
+    style.configure("Amplifier.Status.TLabel", background="#0c1319", foreground="#ff0000")
     style.configure("Huge.Status.TLabel", foreground="#ff0000", font=getStyleFontFromTkFont(font_giant_bold))
     style.configure("Large.OperatingButton.TLabel", font=getStyleFontFromTkFont(font_huge_bold))
     style.configure("Filter.TLabel", background="#e6d875", foreground="#000000", font=getStyleFontFromTkFont(font_tiny_bold))

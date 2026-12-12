@@ -19,9 +19,8 @@ class TunerFrame(ttk.Frame, ABC):
 
     def grid(self, cnf={}, **kw):
         super().grid(cnf, **kw)
-        # Call update_idletasks to make all geometry changes active so that winfo_width/height return correct values
-        self.update_idletasks()
-        self.after_grid_action()
+        # Let Tk finish constructing the layout before drawing the schematic.
+        self.after_idle(self.after_grid_action)
 
     @abstractmethod
     def after_grid_action(self):
@@ -140,9 +139,9 @@ class Tuner(TunerFrame):
 
     def create_canvas(self):
         self.canvas = Canvas(self, borderwidth=0, highlightthickness=0,
-                             bg="#0c1319", height=94)
+                             bg="#0c1319", height=48)
         self.rowconfigure(1, weight=1)
-        self.canvas.grid(row=1, column=0, columnspan=3, padx=12, pady=(6, 4), sticky="nsew")
+        self.canvas.grid(row=1, column=0, columnspan=3, padx=24, pady=(3, 2), sticky="nsew")
 
     def create_footer(self):
         container = ttk.Frame(self, style="TunerSurface.TFrame")
@@ -163,10 +162,17 @@ class Tuner(TunerFrame):
         self.storeButton.bind("<ButtonRelease-1>", self.onStoreClicked, True)
         self.storeButton.grid(row=1, column=2, padx=2, sticky="ew")
         self.tuneButton = ttk.Label(container, text="Tune & Store", anchor="center",
-                                    style="PrimaryDashboardButton.TLabel")
+                                    style="PrimaryDashboardButton.TLabel", padding=(5, 20))
         self.tuneButton.bind("<ButtonRelease-1>", self.onTuneClicked, True)
-        self.tuneButton.grid(row=0, column=0, columnspan=3, padx=2, pady=(4, 13), sticky="ew")
+        self.tuneButton.grid(row=0, column=0, columnspan=3, padx=2, pady=(4, 7), sticky="nsew")
+        self.after_idle(lambda: container.rowconfigure(
+            0, minsize=2 * self.tuneButton.winfo_reqheight() + 11))
         self.drawTuner()
+        self.diagramWindowPositions = {
+            item: self.canvas.coords(item)
+            for item in self.canvas.find_all()
+            if self.canvas.type(item) == "window"
+        }
         self.update_footer()
 
     def can_tune(self):
@@ -182,6 +188,9 @@ class Tuner(TunerFrame):
         Data.getInstance().fetch_data_once()
 
     def create_tuner_image(self):
+        diagram_height = max(1, self.canvas.winfo_height())
+        for item, (x, y) in self.diagramWindowPositions.items():
+            self.canvas.coords(item, x, min(diagram_height - 12, y * diagram_height / 94))
         self.tunerImage = ImageTk.PhotoImage(self.colored_schematic(self.tunerSubType).resize((self.canvas.winfo_width(),
                                                 self.canvas.winfo_height()), Image.ANTIALIAS))
         if self.tunerImageOnCanvas is None:

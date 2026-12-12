@@ -19,11 +19,12 @@ if __name__ == "__main__":
     from config import Config
     from cursorSetting import CursorSetting
     from customlogging import log, log_exc
+    from app_version import get_version
     from data import Data, ControllerVersionException
     from dimensions import DIMENSIONS
     from displaySetting import DisplaySetting
     from interface import InterfaceWrapper
-    from main_screen.operating_buttons import OperatingButtons
+    from main_screen.operating_buttons import OperateStandbyButton, ResetButton
     from main_screen.scale import NeedleScale, BarScale, Scale
     from main_screen.status import StatusBar
     from main_screen.tuners import NoTuner, Tuner, ManualTuner
@@ -51,7 +52,7 @@ if __name__ == "__main__":
             image = Image.new("RGB", (event.width, event.height), "#0A1015")
             draw = ImageDraw.Draw(image)
             # Pillow on the Pi predates rounded_rectangle.
-            for inset, color in ((1, "#3b5263"), (2, self.fill)):
+            for inset, color in ((1, "#8195a3"), (3, self.fill)):
                 radius = 11 - inset
                 right = event.width - inset - 1
                 bottom = event.height - inset - 1
@@ -188,7 +189,7 @@ if __name__ == "__main__":
             self.createLabel()
 
         def createLabel(self):
-            ttk.Label(self, text="Version 1.0", pad=(10, 10), anchor="e",
+            ttk.Label(self, text="Version " + get_version(), pad=(10, 10), anchor="e",
                       style="VersionAndCopyright.TLabel") \
                 .grid(row=0, column=0, sticky="wnes")
 
@@ -307,8 +308,8 @@ if __name__ == "__main__":
             DisplaySetting.get_instance().apply_on_startup(self)
 
             self.restServerSupport = RestServerSupport(
-                lambda op: self.operatingButtons.standbyOperate.onStandbyOperateClicked(None, op),
-                lambda: self.operatingButtons.reset.onResetClicked(),
+                lambda op: self.standbyOperate.onStandbyOperateClicked(None, op),
+                lambda: self.reset.onResetClicked(),
                 lambda: self.antennas.is_antenna_change_allowed(),
                 lambda antenna_index: self.antennas.simulate_on_antenna_clicked(antenna_index)
             )
@@ -395,15 +396,17 @@ if __name__ == "__main__":
             self.initTuners(tuner_panel)
             amplifier_panel = DashboardPanel(right, fill="#0c1319")
             amplifier_panel.grid(row=1, column=0, sticky="nsew")
-            amplifier_panel.columnconfigure(0, weight=1)
+            amplifier_panel.columnconfigure(0, weight=0)
             amplifier_panel.columnconfigure(1, weight=1)
             amplifier_panel.rowconfigure(1, weight=1)
             ttk.Label(amplifier_panel, text="Amplifier", style="DashboardTitle.TLabel").grid(
                 row=0, column=0, padx=13, pady=(8, 0), sticky="w")
-            self.statusBar = StatusBar(amplifier_panel)
+            self.statusBar = StatusBar(amplifier_panel, amplifier=True)
             self.statusBar.grid(row=0, column=1, padx=8, pady=(8, 0), sticky="e")
-            self.operatingButtons = OperatingButtons(amplifier_panel)
-            self.operatingButtons.grid(row=1, column=0, columnspan=2, padx=10, pady=(3, 8), sticky="nsew")
+            self.reset = ResetButton(amplifier_panel)
+            self.reset.grid(row=0, column=2, padx=(0, 10), pady=(8, 0))
+            self.standbyOperate = OperateStandbyButton(amplifier_panel, show_current_mode=True)
+            self.standbyOperate.grid(row=1, column=0, columnspan=3, padx=10, pady=(3, 8), sticky="nsew")
 
         def initInterface(self, tuner_panel):
             header = ttk.Frame(tuner_panel, style="TunerSurface.TFrame")

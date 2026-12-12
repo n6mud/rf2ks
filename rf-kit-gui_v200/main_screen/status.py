@@ -7,13 +7,15 @@ from operationalInterface import OperationalInterfaceControl
 
 class StatusBar(ttk.Frame):
 
-    def __init__(self, container, big=False, with_not_tuned=False):
+    def __init__(self, container, big=False, with_not_tuned=False, amplifier=False):
         self.withNotTuned = with_not_tuned
-        super().__init__(container, style="Test.TFrame")
+        super().__init__(container, style="AmplifierBody.TFrame" if amplifier else "Test.TFrame")
         self.rowconfigure(0, weight=1)
-        error_frame = ttk.Frame(self)
-        error_frame.grid(row=0, column=0, padx=20, sticky="wnes")
+        error_frame = ttk.Frame(self, style="AmplifierBody.TFrame" if amplifier else "TFrame")
+        error_frame.grid(row=0, column=0, padx=0 if amplifier else 20, sticky="wnes")
         style = "Huge.Status.TLabel" if big else "Status.TLabel"
+        if amplifier:
+            style = "Amplifier.Status.TLabel"
         ttk.Label(error_frame, textvariable=InterfaceWrapper.getInstance().errorStringVar, anchor="w", style=style)\
             .grid(row=0, column=0, sticky="wnes")
         ttk.Label(error_frame, textvariable=Data.getInstance().vars.status, anchor="w", style=style)\
@@ -25,7 +27,7 @@ class StatusBar(ttk.Frame):
                 .grid(row=0, column=2, sticky="wnes")
             Data.getInstance().register_fetch_watcher(self.update_not_tuned_status)
         ttk.Label(error_frame, textvariable=OperationalInterfaceControl.operationalInterface.errorStringVar, anchor="w",
-                  style="Warning." + style).grid(row=0, column=(3 if self.withNotTuned else 2), sticky="wnes")
+                  style=style if amplifier else "Warning." + style).grid(row=0, column=(3 if self.withNotTuned else 2), sticky="wnes")
 
     def update_not_tuned_status(self):
         if Data.getInstance().errorState is Data.ErrorState.NOT_TUNED:
