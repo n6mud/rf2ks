@@ -53,6 +53,7 @@ antenna_images = []
 antenna_button_icon = None
 
 menu_images = []
+shutdown_icon = None
 
 def rounded_surface(face, edge, corner_color, radius=None):
     # A nine-slice border keeps the corners round as the touch target grows.
@@ -87,6 +88,16 @@ def init_menu_style(style, font):
             ("Button.label", {"sticky": "nsew"})]})]})])
     style.configure("TouchMenu.TButton", foreground="#ff8f87", font=font, anchor="center")
     style.map("TouchMenu.TButton", foreground=[("pressed", "#ffffff"), ("active", "#ff8f87")])
+    shutdown = rounded_surface("#17232c", "#738b99", background)
+    shutdown_pressed = rounded_surface("#253742", "#a8bdc8", background)
+    menu_images.extend((shutdown, shutdown_pressed))
+    style.element_create("Shutdown.surface", "image", shutdown, ("pressed", shutdown_pressed),
+                         border=15, padding=2, sticky="nsew")
+    style.layout("TouchShutdown.TButton", [("Shutdown.surface", {"sticky": "nsew", "children": [
+        ("Button.focus", {"sticky": "nsew", "children": [
+            ("Button.label", {"sticky": "nsew"})]})]})])
+    style.configure("TouchShutdown.TButton", foreground="#ffffff", font=font, anchor="center")
+    style.map("TouchShutdown.TButton", foreground=[("pressed", "#ffffff"), ("active", "#ffffff")])
 
 
 panel_images = []
@@ -164,6 +175,21 @@ def init_dashboard_styles(style):
 def menu_button(parent, command):
     return ttk.Button(parent, text="\u2630  Menu", style="TouchMenu.TButton",
                       width=10, padding=(8, 8), command=command)
+
+
+def shutdown_button(parent, command):
+    global shutdown_icon
+    if shutdown_icon is None:
+        size = 24
+        shutdown_icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(shutdown_icon)
+        draw.ellipse((3, 3, 21, 21), outline="#ffffff", width=2)
+        draw.rectangle((9, 1, 15, 7), fill=(0, 0, 0, 0))
+        draw.line((12, 1, 12, 12), fill="#ffffff", width=2)
+        shutdown_icon = ImageTk.PhotoImage(shutdown_icon)
+    return ttk.Button(parent, text="Shut Down", image=shutdown_icon,
+                      compound="left", style="TouchShutdown.TButton",
+                      width=12, padding=(6, 6), command=command)
 
 
 def init_antenna_style(style, font):

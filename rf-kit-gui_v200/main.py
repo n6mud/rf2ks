@@ -362,8 +362,14 @@ if __name__ == "__main__":
                       style="Callsign.TLabel").grid(row=0, column=1)
             self.versionAndCopyright = VersionAndCopyright(bottom_container)
             self.versionAndCopyright.grid(row=0, column=2, sticky="e")
+            self.shutdownButton = themes.shutdown_button(bottom_container, self.shutdownPi)
+            self.shutdownButton.grid(row=0, column=4, padx=(4, 8), pady=2, sticky="nsew")
             self.menuButton = themes.menu_button(bottom_container, self.onMenuClicked)
-            self.menuButton.grid(row=0, column=3, padx=(4, 8), pady=2, sticky="nsew")
+            self.menuButton.grid(row=0, column=3, padx=(4, 2), pady=2, sticky="nsew")
+
+        def shutdownPi(self):
+            import subprocess
+            subprocess.Popen(["sudo", "shutdown", "-h", "now"])
 
         def initLeftContainer(self):
             left = ttk.Frame(self.container, style="Dashboard.TFrame", width=540, height=520)
