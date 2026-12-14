@@ -4,6 +4,11 @@
 
 RF2KS is a touchscreen interface for controlling and monitoring the RF-KIT RF2K-S amplifier and tuner.
 
+Automatic Tune & Store is enabled by default. In AUTO tuner mode and standby,
+a detected 3–30 W tuning signal starts Tune & Store once per signal. Toggle it
+under Menu → Settings → Tuner Interface → Automatic Tune & Store. Turning it
+off leaves the button available for manual use.
+
 ## Install directly on the Raspberry Pi
 
 Open a terminal on the Pi and run:

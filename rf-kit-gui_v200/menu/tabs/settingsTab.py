@@ -149,6 +149,12 @@ class TunerInterfaceSettings(ttk.Frame):
                                                       command=Config.get_instance().saveTxInterfaceSettings).grid(
             row=0, column=0)
 
+        window_elements.create_check_button_with_text(self, "Automatic Tune & Store",
+                                                      style='Small.TCheckbutton',
+                                                      variable=Config.get_instance().autoTuneAndStore,
+                                                      command=Config.get_instance().save_auto_tune_and_store).grid(
+            row=1, column=0, pady=(15, 0))
+
 class GeneralSettings(ttk.Frame):
 
 

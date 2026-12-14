@@ -179,6 +179,7 @@ class Data:
         self.fetchJobMaster = None
         self.fetchWatchers = set()
         self.fetchEnd = None
+        self.autoTuneSignalHandled = False
 
     def init_and_check_controller_version(self):
         actual_controller_version = InterfaceWrapper.getInstance().get_all_values()[0]
@@ -220,10 +221,27 @@ class Data:
 
     def fetch_data_once(self):
         self.updateAll()
+        self.auto_tune_on_signal()
         for watcher in self.fetchWatchers:
             watcher()
         if self.fetchEnd is not None:
             self.fetchEnd()
+
+    def auto_tune_on_signal(self):
+        # Keep the latch through tuning, including temporary RF interruptions.
+        # A manual tune also consumes this signal so it cannot trigger again.
+        if self.tunerState in (self.TunerState.AUTO_TUNING, self.TunerState.AUTO_TUNING_FROM_AUTO):
+            self.autoTuneSignalHandled = True
+            return
+        if self.P_F < 3:
+            self.autoTuneSignalHandled = False
+            return
+        if (self.autoTuneSignalHandled or not Config.get_instance().autoTuneAndStore.get()
+                or self.tunerState != self.TunerState.AUTO or self.inOperate or self.P_F > 30):
+            return
+        # Latch before sending; repeated polls must not issue another command.
+        self.autoTuneSignalHandled = True
+        InterfaceWrapper.getInstance().autotune()
 
     def updateBIASPercentage(self):
         self.biasPercentage = InterfaceWrapper.getInstance().get_offset_BIAS()

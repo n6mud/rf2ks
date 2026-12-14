@@ -23,6 +23,7 @@ TCI_CONFIG_KEY = "tci_config"
 CAN_POWER_KEY = "can_power"
 CUSTOM_ANTENNA_NAMES_KEY = "custom_antenna_names"
 TX_SET_AUTOTUNE_POWER_ABILITY_KEY = "transceiver_can_set_power_for_autotune"
+AUTO_TUNE_AND_STORE_KEY = "auto_tune_and_store"
 FAN_THRESHOLD_TEMPERATURE_KEY = "fan_threshold_temperatures"
 
 
@@ -60,6 +61,7 @@ class Config(JsonFileStorageABC):
         self.transceiverCanSetPowerForAutotuneVar = BooleanVar(
             value=self.load_with_default(TX_SET_AUTOTUNE_POWER_ABILITY_KEY, False));
         self.fanThreshold = self.load_with_default(FAN_THRESHOLD_TEMPERATURE_KEY, {"on": 42, "off": 38})
+        self.autoTuneAndStore = BooleanVar(value=self.load_with_default(AUTO_TUNE_AND_STORE_KEY, True))
 
     def init_json_file(self):
         config_json_data = json.loads('{"' + FTP_CONFIG_KEY + '": {"host": "access816807157.webspace-data.io", "username": "u100014070-F-rf2ksf", "password": "flash-RF2Ks" }'
@@ -116,6 +118,9 @@ class Config(JsonFileStorageABC):
 
     def saveTxInterfaceSettings(self):
         self.save(TX_SET_AUTOTUNE_POWER_ABILITY_KEY, self.transceiverCanSetPowerForAutotuneVar.get())
+
+    def save_auto_tune_and_store(self):
+        self.save(AUTO_TUNE_AND_STORE_KEY, self.autoTuneAndStore.get())
 
     def ensure_consistency_with(self, default_antennas):
         for index, default in enumerate(default_antennas):
